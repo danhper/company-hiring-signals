@@ -16,6 +16,16 @@ The Actor and the repeat script accept up to 500 bare domains in `companyDomains
 
 SignalBeam publishes the [Apify jobs Actor](https://apify.com/danhper/ats-remote-jobs-engine). Use it when you need individual job links, per-company limits and an exclusion list across checks. An Apify account is required for the examples below. At $0.002 per job, three results cost at most **$0.006 in job charges**. Verify current pricing and platform costs first.
 
+### Use the same input on Apify
+
+For an export you run in the [Apify console](https://apify.com/danhper/ats-remote-jobs-engine/examples/jobs-by-company-domain), enter a name such as `sales-team` in `watchlistName` before the first run. Reuse it with the same account to skip previously delivered IDs. Each run still needs to be started. If you prefer to keep the IDs locally, leave the name empty and use [the terminal workflow](#repeat-from-the-terminal).
+
+- A name can contain 1 to 40 lowercase letters, digits and single separating hyphens. Choose a non-sensitive name. A new name starts with no history.
+- A [named request queue](https://docs.apify.com/platform/storage/request-queue) stores the IDs and delivery state. Apify stores the run input and results separately. At 10,000 IDs the list stops delivering. Deleting its queue can repeat charges. If delivery is uncertain, the Actor skips those IDs and lists them in `RUN_SUMMARY.watchlistHistory` for review.
+- Under **Output**, download the job listings and `COMPANY_STATUS.csv`. Join them on `domain`. A company can have matching jobs left over after the delivery cap. Check `eligibleJobs` and `deliveredJobs`. A blank job count means coverage was unavailable.
+
+The [SDR spreadsheet](../sdr-hiring/) shows a four-company example and the result of repeating the same search.
+
 ### Repeat from the terminal
 
 Use Node.js 22 or newer on macOS, Linux or WSL. [Download the toolkit](https://github.com/danhper/company-hiring-signals/archive/refs/heads/main.zip), extract it and review [the script](repeat-watchlist.mjs). The script uses the standard library and runs once per invocation. Run these commands from the downloaded hiring toolkit directory.

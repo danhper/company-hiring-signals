@@ -17,6 +17,10 @@ curl -fsSG 'https://hiring.signalbeam.dev/api/company' \
 
 At 16:21 UTC on 14 December 2026, [Linear](https://jobs.ashbyhq.com/linear) had 31 open roles. One title matched `communications`. The [opening](https://jobs.ashbyhq.com/linear/1bae004d-d353-483d-8615-49b6ee5a6701) was published at 15:57 UTC and first seen at 16:21 UTC. The live results can change.
 
+## Which companies are hiring SDRs?
+
+[Download the Excel workbook](https://raw.githubusercontent.com/danhper/company-hiring-signals/main/workflows/sdr-hiring/signalbeam-sdr-hiring-lookup.xlsx) or [check your list in the browser](https://hiring.signalbeam.dev/companies-hiring-sdrs?source=github). Both are free. Paste up to 100 company domains into the workbook to get SDR opening counts, check dates and an example posting per employer. The workbook starts with a 14 December 2026 snapshot. [Refresh it from the public CSV](workflows/sdr-hiring/#refresh-the-snapshot) before using the results.
+
 ## Check a spreadsheet of company domains
 
 [Compare up to 5,000 company domains](https://hiring.signalbeam.dev/company-watchlist?source=github) from a pasted list, CSV or TSV. Try the [sample spreadsheet](workflows/job-watchlist/sample-employers.csv). The browser downloads the public directory and checks your list locally. Download free counts and board links, including blank counts for unknown employers. You can also explore the 20 tracked companies with the most newly observed openings.
