@@ -57,4 +57,4 @@ For company profiles with website technologies, mail DNS and hiring evidence, se
 node --test tests/check-hiring.test.mjs workflows/company-research/smoke.test.mjs
 ```
 
-The [MIT license](LICENSE) covers the client, skill and example code. Original job listings belong to their respective publishers. Contact [daniel@signalbeam.dev](mailto:daniel@signalbeam.dev) about an incorrect company mapping or stale link.
+The [MIT license](LICENSE) covers the client, skill and example code. Original job listings belong to their respective publishers. Contact [contact@signalbeam.dev](mailto:contact@signalbeam.dev) about an incorrect company mapping or stale link.

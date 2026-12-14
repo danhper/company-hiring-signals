@@ -73,4 +73,4 @@ The [Clay integration](https://university.clay.com/docs/apify-integration-overvi
 - `matchingAdded7d` counts open matches first observed in the last seven days, excluding initial inventory. First seen can be later than publication.
 - For errors, inspect `review` and `nextStep`. Check the Apify dataset before retrying a timeout. A new run can incur another charge.
 
-Keep credentials, company lists and saved results private. For help, contact [daniel@signalbeam.dev](mailto:daniel@signalbeam.dev).
+Keep credentials, company lists and saved results private. For help, contact [contact@signalbeam.dev](mailto:contact@signalbeam.dev).

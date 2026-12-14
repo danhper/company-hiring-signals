@@ -149,7 +149,7 @@
         "width": 900,
         "height": 220,
         "color": 7,
-        "content": "## 3. Read Review company evidence\n\n**matches** includes posting links. **no_match** means the board had roles outside your filter. **no_openings** means a checked board was empty. **unresolved_board** leaves counts blank.\n\nUse **new_matches** only for indexed boards. Employer-linked snapshots have no history, so added counts and first-seen dates stay blank.\n\nSignalBeam · daniel@signalbeam.dev"
+        "content": "## 3. Read Review company evidence\n\n**matches** includes posting links. **no_match** means the board had roles outside your filter. **no_openings** means a checked board was empty. **unresolved_board** leaves counts blank.\n\nUse **new_matches** only for indexed boards. Employer-linked snapshots have no history, so added counts and first-seen dates stay blank.\n\nSignalBeam · contact@signalbeam.dev"
       },
       "id": "386b5c7e-53b4-48fd-804d-911ae9941108",
       "name": "Interpreting the evidence",
