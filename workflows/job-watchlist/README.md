@@ -1,6 +1,6 @@
 # Track new job openings at a list of companies
 
-Check which companies in a spreadsheet are hiring, then keep only the openings you haven’t reviewed. Start with the [free watchlist](https://hiring.signalbeam.dev/company-watchlist?source=github). Paste up to 100 company domains and download a CSV of open jobs, recent additions, board links and check dates. The browser checks a public directory locally. Missing domains have unknown counts.
+Check which companies in a spreadsheet are hiring, then keep only the openings you haven’t reviewed. Start with the [free watchlist](https://hiring.signalbeam.dev/company-watchlist?source=github). Paste up to 100 company domains and download a CSV of open jobs, recent additions, board links and check dates. The browser checks a public directory locally. Missing domains have unknown counts. For an entire spreadsheet, [import all checked companies and look up your domains locally](https://hiring.signalbeam.dev/hiring-data?source=github#sheets).
 
 To search one company by title with a read-only agent, connect `https://hiring.signalbeam.dev/mcp` over Streamable HTTP and call `get_company_hiring` with `{"domain":"linear.app","title":"engineer"}`. No account or payment is required. This lookup counts title substrings. The paid export below uses whole title words or phrases, so `engineer` can count fewer jobs.
 
@@ -8,7 +8,7 @@ To search one company by title with a read-only agent, connect `https://hiring.s
 
 SignalBeam publishes the [Apify jobs Actor](https://apify.com/danhper/ats-remote-jobs-engine). Use it when you need individual job links, per-company limits and an exclusion list across checks. An Apify account is required for the examples below. At $0.002 per job, three results cost at most **$0.006 in job charges**. Verify current pricing and platform costs first.
 
-**Without MCP**, open the [job search example](https://apify.com/danhper/ats-remote-jobs-engine/examples/jobs-by-company-domain), replace its sample JSON with the `input` object in [call-actor.json](call-actor.json) and inspect the limits. Choose Start only if you approve the run. The example on Apify initially shows a six-result search.
+**Without MCP**, prepare the Apify input in the free watchlist or use the `input` object in [call-actor.json](call-actor.json). The watchlist includes every covered company, including employers with zero jobs in the selected window. Open the [job search example](https://apify.com/danhper/ats-remote-jobs-engine/examples/jobs-by-company-domain), replace its sample JSON and review your limits. Choose Start only if you approve the run. The example on Apify initially shows a six-result search.
 
 **With MCP**, use an independent connection to the [official Apify server](https://docs.apify.com/mcp). In an OAuth-capable client, add this remote URL, sign in to your own account and review the requested permissions.
 
@@ -76,7 +76,9 @@ Call `get-key-value-store-record` again.
 {"runId":"RUN_ID","recordKey":"NEXT_INPUT"}
 ```
 
-Save the returned `value` privately. For the next approved check, replace **only** the `input` object in step 1 with that value. Verify the domains, limits and filters. Keep both `actor` and `callOptions` unchanged. Each saved input carries at most 10,000 excluded IDs. Older IDs can qualify again.
+Save the returned `value` privately even if the run delivered zero jobs. For the next approved check, replace **only** the `input` object in step 1 with that value. Verify the domains, limits and filters. Keep both `actor` and `callOptions` unchanged. Each saved input carries at most 10,000 excluded IDs. Older IDs can qualify again.
+
+If you prepared the list in the watchlist, check the full list again to see whether any previously unknown domains now have coverage. To add those companies, update `companyDomains` in your saved input and keep `excludeJobIds`. Review the caps before running again.
 
 The next batch can contain older unreviewed listings. For a seven-day observation window, set `newWithinDays` to `7` inside `input`. This excludes initial inventory and counts only still-open jobs first observed after a board’s first check. First observation and publication dates can differ.
 
