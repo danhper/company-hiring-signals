@@ -1,6 +1,12 @@
 # Track new job openings at a list of companies
 
-Check which companies in a spreadsheet are hiring, then keep only the openings you haven’t reviewed. Start with the [free watchlist](https://hiring.signalbeam.dev/company-watchlist?source=github). Paste up to 100 company domains and download a CSV of open jobs, recent additions, board links and check dates. The browser checks a public directory locally. Missing domains have unknown counts. For an entire spreadsheet, [import all checked companies and look up your domains locally](https://hiring.signalbeam.dev/hiring-data?source=github#sheets).
+Check which companies in a spreadsheet are hiring, then keep only the openings you haven’t reviewed. Start with the [free watchlist](https://hiring.signalbeam.dev/company-watchlist?source=github). Check up to 5,000 rows and download a CSV of open jobs, recent additions, board links and check dates.
+
+1. Paste bare domains or choose **Import CSV or TSV**. Use a UTF-8 file up to 2 MiB with one `Domain` or `Website` column. [Download a six-row example](https://raw.githubusercontent.com/danhper/company-hiring-signals/main/workflows/job-watchlist/sample-employers.csv) or [view its contents](sample-employers.csv).
+2. Review the domain list, then choose **Check hiring**. The sample has two entries for Stripe. Both resolve to `stripe.com`, leaving five distinct domains. The browser requests a public directory and compares the domains locally. The file, URL paths and other columns stay on your device.
+3. Choose **Free CSV** to get one row per domain in the original order. `unknown.example` will have blank counts. A zero means a recent complete check found no listings on that board. Larger lists have a filter and page controls. Those change the table only.
+
+For Google Sheets, [import the public directory and look up domains in your own spreadsheet](https://hiring.signalbeam.dev/hiring-data?source=github#sheets).
 
 To search one company by title with a read-only agent, connect `https://hiring.signalbeam.dev/mcp` over Streamable HTTP and call `get_company_hiring` with `{"domain":"linear.app","title":"engineer"}`. No account or payment is required. This lookup counts title substrings. The paid export below uses whole title words or phrases, so `engineer` can count fewer jobs.
 

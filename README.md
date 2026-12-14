@@ -19,7 +19,7 @@ At 16:21 UTC on 14 December 2026, [Linear](https://jobs.ashbyhq.com/linear) had 
 
 ## Check a spreadsheet of company domains
 
-[Compare up to 100 employers](https://hiring.signalbeam.dev/company-watchlist?source=github) or explore the 20 tracked companies with the most newly observed openings. Download a free CSV of board counts and links. The browser matches your list locally. Blank counts mean unknown coverage.
+[Compare up to 5,000 company domains](https://hiring.signalbeam.dev/company-watchlist?source=github) from a pasted list, CSV or TSV. Try the [sample spreadsheet](workflows/job-watchlist/sample-employers.csv). The browser downloads the public directory and checks your list locally. Download free counts and board links, including blank counts for unknown employers. You can also explore the 20 tracked companies with the most newly observed openings.
 
 For individual listings, [preview a repeat export](workflows/job-watchlist/#repeat-from-the-terminal). Save the watchlist’s `job-search.json` in the toolkit directory. The preview runs offline.
 
