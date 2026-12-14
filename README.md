@@ -2,7 +2,7 @@
 
 Is a specific employer hiring for a role? Check a company domain and a title phrase against a recent public job board. Get a count, the time of the check and up to three original job links.
 
-[Try a company lookup](https://hiring.signalbeam.dev/company-hiring?source=github) · [API guide](https://hiring.signalbeam.dev/docs?source=github) · [Read the agent skill](skills/company-hiring-signals/SKILL.md) · [n8n and Clay](workflows/company-research/)
+[Free watchlist CSV](https://hiring.signalbeam.dev/company-watchlist?source=github) · [Try a company lookup](https://hiring.signalbeam.dev/company-hiring?source=github) · [API guide](https://hiring.signalbeam.dev/docs?source=github) · [Read the agent skill](skills/company-hiring-signals/SKILL.md) · [n8n and Clay](workflows/company-research/)
 
 ## Try it in a browser or terminal
 
@@ -16,6 +16,12 @@ curl -fsSG 'https://hiring.signalbeam.dev/api/company' \
 ```
 
 At 16:21 UTC on 14 December 2026, [Linear](https://jobs.ashbyhq.com/linear) had 31 open roles. One title matched `communications`. The [opening](https://jobs.ashbyhq.com/linear/1bae004d-d353-483d-8615-49b6ee5a6701) was published at 15:57 UTC and first seen at 16:21 UTC. The live results can change.
+
+## Check a spreadsheet of company domains
+
+[Compare up to 100 employers](https://hiring.signalbeam.dev/company-watchlist?source=github) or explore the 20 tracked companies with the most newly observed openings. Download a free CSV of board counts and links. The browser matches your list locally. Blank counts mean unknown coverage.
+
+For individual listings with per-company caps, see the [optional Apify and MCP walkthrough](workflows/job-watchlist/). Two tested runs delivered three jobs each and skipped every earlier ID on the second check. The example uses a $0.01 pay-per-event limit per call. The free tool never starts a paid run.
 
 ## Compare up to ten companies
 
@@ -54,7 +60,7 @@ For company profiles with website technologies, mail DNS and hiring evidence, se
 ## Verify the examples offline
 
 ```sh
-node --test tests/check-hiring.test.mjs workflows/company-research/smoke.test.mjs
+node --test tests/check-hiring.test.mjs workflows/company-research/smoke.test.mjs workflows/job-watchlist/example.test.mjs
 ```
 
 The [MIT license](LICENSE) covers the client, skill and example code. Original job listings belong to their respective publishers. Contact [contact@signalbeam.dev](mailto:contact@signalbeam.dev) about an incorrect company mapping or stale link.
