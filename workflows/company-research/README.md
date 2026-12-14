@@ -2,9 +2,23 @@
 
 Find companies hiring for a role. See posting links, board dates, website technologies and email DNS in one row.
 
-[Open the Apify example](https://apify.com/danhper/domain-lead-intelligence/examples/hiring-by-domain) · [View the Actor](https://apify.com/danhper/domain-lead-intelligence) · [Get the n8n workflow](company-research.n8n.json) · [Inspect sample rows](sample-profiles.json)
+[Open the hiring-only example](https://apify.com/danhper/domain-lead-intelligence/examples/hiring-by-domain) · [View the Actor](https://apify.com/danhper/domain-lead-intelligence) · [Get the n8n workflow](company-research.n8n.json) · [Inspect sample rows](sample-profiles.json)
 
 **By default this workflow pays $0.003 per profile with a checked job count.** A verified zero is a result. Unknown counts are free. Signalbeam publishes the [paid Actor](https://apify.com/danhper/domain-lead-intelligence/pricing). Check your Clay or n8n plan for separate costs.
+
+## For a job count without a company profile
+
+Use the [hiring-only example](https://apify.com/danhper/domain-lead-intelligence/examples/hiring-by-domain) directly on Apify. It checks a fixed board snapshot first. For a domain outside current coverage, it can follow a public careers link on the employer’s website. This skips email DNS and technology enrichment.
+
+```json
+{
+  "domains": ["linear.app", "apify.com"],
+  "hiringOnly": true,
+  "hiringTitleKeywords": ["engineer"]
+}
+```
+
+At $0.003 per verified count, the two companies cost up to $0.006 in result charges. A checked zero is a result. An unknown count returns a diagnostic without an enrichment event. For the full website profile use the n8n and Clay examples below. Their `requireHiringEvidence` option requires both a usable profile and a verified count.
 
 ## Try it offline
 
