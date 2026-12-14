@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "signalbeam-hiring": {
+      "url": "https://hiring.signalbeam.dev/mcp"
+    }
+  }
+}

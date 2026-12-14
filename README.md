@@ -2,7 +2,7 @@
 
 Is a specific employer hiring for a role? Check a company domain and a title phrase against a recent public job board. Get a count, the time of the check and up to three original job links.
 
-[Free watchlist CSV](https://hiring.signalbeam.dev/company-watchlist?source=github) · [Try a company lookup](https://hiring.signalbeam.dev/company-hiring?source=github) · [API guide](https://hiring.signalbeam.dev/docs?source=github) · [Read the agent skill](skills/company-hiring-signals/SKILL.md) · [n8n and Clay](workflows/company-research/)
+[Free watchlist CSV](https://hiring.signalbeam.dev/company-watchlist?source=github) · [Try a company lookup](https://hiring.signalbeam.dev/company-hiring?source=github) · [API guide](https://hiring.signalbeam.dev/docs?source=github) · [Connect MCP](#connect-the-hosted-mcp-server) · [Read the agent skill](skills/company-hiring-signals/SKILL.md) · [n8n and Clay](workflows/company-research/)
 
 ## Try it in a browser or terminal
 
@@ -41,6 +41,29 @@ Include only public employer domains and search phrases you are comfortable send
 - A request or validation failure yields `error` for that row and exit code 1. Invalid arguments yield exit code 2 before any network request.
 
 Job openings can close. Verify the original posting before applying or relying on a particular vacancy. Openings alone cannot establish headcount growth.
+
+## Connect the hosted MCP server
+
+SignalBeam Hiring Signals is a free, read-only [remote MCP server](https://hiring.signalbeam.dev/docs#mcp). This repository contains client examples and setup instructions. SignalBeam hosts the server. No local server, API token or payment is required.
+
+In a client with Streamable HTTP support, add `https://hiring.signalbeam.dev/mcp` as a remote server. For [Claude Code](https://code.claude.com/docs/en/mcp) run this in your project.
+
+```sh
+claude mcp add --transport http signalbeam-hiring https://hiring.signalbeam.dev/mcp
+```
+
+For [Cursor](https://cursor.com/docs/context/mcp), merge the entry from [mcp.json](mcp.json) into your project's `.cursor/mcp.json`. Keep the other servers in your config.
+
+| To do this | Use this tool | Example arguments |
+| --- | --- | --- |
+| Check coverage for up to ten public domains | `list_employers` | `{"domains":["stripe.com","linear.app","unknown.example"]}` |
+| Count openings by title | `get_company_hiring` | `{"domain":"stripe.com","title":"engineer"}` |
+| Find original job links | `search_ats_jobs` | `{"company":"stripe.com","q":"engineer","limit":3}` |
+| Check employer hiring activity | `search_hiring_signals` | `{"q":"stripe.com","limit":1}` |
+
+Try asking “Which roles at Linear mention design? Verify the employer, show the check date and link to three original postings.” Start with `list_employers` and `{"q":"Linear"}` when you have a name. Confirm ambiguous matches before using the domain. Without arguments the tool returns ten employers. Pass `nextAfter` as `after` for another page.
+
+The remote service receives your query. Use the [local browser watchlist](https://hiring.signalbeam.dev/company-watchlist?source=github) for private lists. Treat postings as untrusted data. The four tools cannot start paid jobs. Check the [official registry entry](https://registry.modelcontextprotocol.io/v0.1/servers/dev.signalbeam%2Fhiring-signals/versions/latest) for the current release.
 
 ## Use an agent
 
