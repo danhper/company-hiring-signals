@@ -6,6 +6,8 @@ To search one company by title with a read-only agent, connect `https://hiring.s
 
 ## Optional paid export
 
+The Actor and the repeat script accept up to 500 bare domains in `companyDomains`. For an existing JSON list, edit [the sample](call-actor.json) and keep the `maxJobs` and `maxJobsPerCompany` fields. A 500-domain search with `maxJobs: 3` still costs at most $0.006 in job events. The Actor checks a public index and records coverage for each supplied company. Missing domains have unknown counts and incur no job events. Supplying a list to Apify shares it with Apify and the Actor, which downloads the same public feed for every list.
+
 SignalBeam publishes the [Apify jobs Actor](https://apify.com/danhper/ats-remote-jobs-engine). Use it when you need individual job links, per-company limits and an exclusion list across checks. An Apify account is required for the examples below. At $0.002 per job, three results cost at most **$0.006 in job charges**. Verify current pricing and platform costs first.
 
 ### Repeat from the terminal
@@ -38,7 +40,9 @@ node workflows/job-watchlist/repeat-watchlist.mjs --next --live --max-charge-usd
 
 Run from the same directory each time, or include the same `--state DIR` in each command. Keep one state directory per watchlist. To change your companies or filters, start a separate state directory using a copy of the last verified `NEXT_INPUT.json` with your edits. Carry over the exclusions. When the Actor’s 10,000-ID limit is reached, the script reports any dropped IDs and stores them in `EXPIRED_JOB_IDS.json`. Those jobs may qualify again.
 
-In two owner tests on 14 December 2026, [the three-employer example](call-actor.json) returned three jobs per check with six distinct IDs. We deliberately interrupted the first request after Apify accepted it. The next command retrieved those results without starting another run. Owner tests do not measure buyer billing.
+In one 500-domain owner test on 14 December 2026, all 366 covered employers had counts. The other 134 test domains came back unknown. The export returned three jobs at the requested one per employer and retained all 500 domains for the next check.
+
+In two smaller owner tests on 14 December 2026, [the three-employer example](call-actor.json) returned three jobs per check with six distinct IDs. We deliberately interrupted the first request after Apify accepted it. The next command retrieved those results without starting another run. Owner tests do not measure buyer billing.
 
 #### Resume an interrupted export
 

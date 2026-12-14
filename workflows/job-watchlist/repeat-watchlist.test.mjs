@@ -119,6 +119,31 @@ test('preview and demo are offline and create no state', async t => {
   await assert.rejects(fs.stat(ctx.dir), { code: 'ENOENT' });
 });
 
+test('500 employers reuse the same spending and job limits, and 501 stop before a request', async t => {
+  const domains = [...search.companyDomains, ...Array.from({length:498}, (_, i) => `company${i}.example`)];
+  const ctx = await setup(t, {...search, companyDomains:domains});
+  assert.equal(await ctx.preview(failFetch), 0);
+  assert.match(ctx.output.join(' '), /500 companies, up to 2 jobs/);
+  const unknown = domain => ({domain, status:'unknown', openJobs:null, eligibleJobs:null, checkedAt:null});
+  const summary = {domainCoverage:[
+    {domain:'linear.app', status:'current', openJobs:6, eligibleJobs:5, checkedAt:startedAt},
+    {domain:'zero.example', status:'current', openJobs:0, eligibleJobs:0, checkedAt:startedAt},
+    ...domains.slice(2).map(unknown),
+  ]};
+  const api = fake(t, {summary});
+  assert.equal(await ctx.live(api.fetchFn), 0, ctx.output.join(' '));
+  assert.equal(postCount(api.requests), 1);
+  assert.deepEqual(api.input().companyDomains, domains);
+  assert.equal(api.input().maxJobs, 2);
+  assert.equal(api.input().maxJobsPerCompany, 1);
+  assert.deepEqual(JSON.parse(await ctx.saved('NEXT_INPUT.json')).companyDomains, domains);
+
+  const invalid = await setup(t, {...search, companyDomains:[...domains,'other.example']});
+  assert.equal(await invalid.live(failFetch), 1);
+  assert.match(invalid.output.join(' '), /1 to 500 employer domains/);
+  await assert.rejects(fs.stat(invalid.dir), {code:'ENOENT'});
+});
+
 test('invalid ceiling, missing approval, missing token and broader searches make no request', async t => {
   const ctx = await setup(t);
   for (const amount of ['0', '0.009', '0.0099999999999999999', '1e2', 'Infinity', '-1']) {

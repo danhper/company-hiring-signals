@@ -57,8 +57,8 @@ function normalizeInput(input) {
       throw new Error('Use the watchlist export fields and keep companyBoards empty.');
     }
   }
-  if (!Array.isArray(input.companyDomains) || !within(input.companyDomains.length, 1, 100)) {
-    throw new Error('Supply 1 to 100 employer domains.');
+  if (!Array.isArray(input.companyDomains) || !within(input.companyDomains.length, 1, 500)) {
+    throw new Error('Supply 1 to 500 employer domains.');
   }
   const domains = input.companyDomains.map(item => typeof item === 'string'
     ? item.trim().toLowerCase().replace(/^www\./, '') : '');
