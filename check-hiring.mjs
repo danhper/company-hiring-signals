@@ -5,7 +5,8 @@ import {pathToFileURL} from "node:url";
 
 const USAGE = `Usage: node check-hiring.mjs DOMAIN [DOMAIN ...] [--title "phrase"] [--json | --csv]
 Example: node check-hiring.mjs stripe.com linear.app --title engineer
-Check up to ten public employer domains. The domains and title go to hiring.signalbeam.dev.`;
+Free read-only lookup for up to 10 public domains (up to 3 job links each) via hiring.signalbeam.dev.
+Larger batches or optional paid careers-page search: https://github.com/danhper/company-hiring-signals#check-a-spreadsheet-of-company-domains`;
 
 export function parse(args) {
   let title = "", format = "text";

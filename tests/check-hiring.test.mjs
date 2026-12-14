@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {execFileSync} from "node:child_process";
+import {createHash} from "node:crypto";
+import {readFileSync} from "node:fs";
 import {check, lookup, parse, report} from "../check-hiring.mjs";
 
 const domain = "example.org";
@@ -70,4 +73,19 @@ test("CSV preserves punctuation and neutralizes formulas, and labels cannot writ
   assert.ok(csv.endsWith('"https://jobs.example.org/123",,'));
   const result=await check([domain,"--title","C++"],reply({examples:[{...fixture.examples[0],title:"\x1b[33m\nrole"}]}));
   assert.doesNotMatch(result.output,/\x1b/);
+});
+test("CLI --help usage and README SHA-256 match check-hiring.mjs",()=>{
+  const root=new URL("../",import.meta.url);
+  const cliPath=new URL("check-hiring.mjs",root);
+  const help=execFileSync(process.execPath,[cliPath.pathname,"--help"],{encoding:"utf8"});
+  assert.match(help,/^Usage: node check-hiring\.mjs /);
+  const sha256=createHash("sha256").update(readFileSync(cliPath)).digest("hex");
+  const readme=readFileSync(new URL("README.md",root),"utf8");
+  const section=readme.split("## Compare up to ten companies")[1]?.split("\n## ")[0]??"";
+  assert.ok(section,"README.md must include the Compare up to ten companies section");
+  const digests=section.match(/\b[0-9a-f]{64}\b/g)??[];
+  assert.ok(digests.length>=3,"README.md install instructions must document the SHA-256 literal");
+  for (const digest of digests) assert.equal(digest,sha256,"README.md documented digest must match check-hiring.mjs");
+  assert.ok(section.includes("shasum -a 256 -c -"),"README.md must use fail-closed shasum -a 256 -c -");
+  assert.ok(section.includes("test ! -e check-hiring.mjs"),"README.md must avoid overwriting existing check-hiring.mjs");
 });

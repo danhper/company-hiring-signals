@@ -35,13 +35,35 @@ Each live run requires an Apify token and a spending limit. Use `--next` to skip
 
 ## Compare up to ten companies
 
-With Node.js 22 or newer, run these commands in the downloaded repository. The client has no package dependencies. Each unique domain makes one read-only request.
+With Node.js 22 or newer, download [`check-hiring.mjs`](check-hiring.mjs) (no package dependencies or npm install), verify its SHA-256 digest (`02a8de159e07027bae48ed234ac00789df68ccfa9326acd323ec3c8ff7bf8afc`) before saving or running it, and run it directly. Each unique domain makes one read-only request.
+
+```sh
+(
+  set -euC
+  test ! -e check-hiring.mjs && test ! -L check-hiring.mjs || { echo "Refusing to overwrite existing check-hiring.mjs" >&2; exit 1; }
+  tmp="$(mktemp "${TMPDIR:-/tmp}/check-hiring.XXXXXX")"
+  trap 'rm -f "$tmp"' EXIT
+  curl -fsSL https://raw.githubusercontent.com/danhper/company-hiring-signals/main/check-hiring.mjs -o "$tmp"
+  if command -v shasum >/dev/null 2>&1; then
+    printf '%s  %s\n' '02a8de159e07027bae48ed234ac00789df68ccfa9326acd323ec3c8ff7bf8afc' "$tmp" | shasum -a 256 -c -
+  else
+    printf '%s  %s\n' '02a8de159e07027bae48ed234ac00789df68ccfa9326acd323ec3c8ff7bf8afc' "$tmp" | sha256sum -c -
+  fi
+  cat "$tmp" > check-hiring.mjs
+)
+```
+
+This downloads to a temporary file, validates the checksum before writing `check-hiring.mjs`, and refuses to overwrite an existing file. If verification fails (for example, if `main` updated after you copied this command), no file is written; check the latest [README](https://github.com/danhper/company-hiring-signals/blob/main/README.md) for the current digest or update a cloned repository with `git pull`. To replace an existing `check-hiring.mjs`, remove or back it up first.
+
+Or verify manually after downloading (or in a cloned repository) with `shasum -a 256 check-hiring.mjs` (macOS) or `sha256sum check-hiring.mjs` (Linux), confirm it matches `02a8de159e07027bae48ed234ac00789df68ccfa9326acd323ec3c8ff7bf8afc`, and then run:
 
 ```sh
 node check-hiring.mjs stripe.com linear.app --title engineer
 node check-hiring.mjs stripe.com linear.app --title 'product manager' --csv > roles.csv
 node check-hiring.mjs linear.app --json
 ```
+
+Free lookup limits: up to 10 public domains per run, up to 3 example links per domain, and selected Greenhouse, Lever, and Ashby boards only. For larger lists (up to 5,000 domains) or the optional paid job-by-domain search with careers-page fallback, see [Check a spreadsheet of company domains](#check-a-spreadsheet-of-company-domains) and [Optional company research workflow](#optional-company-research-workflow). The CLI never starts a paid run.
 
 Include only public employer domains and search phrases you are comfortable sending to `hiring.signalbeam.dev`. Keep private lists and identifiers out of public lookups. The optional `source` field is a fixed channel label. The client sends `github`.
 
@@ -108,7 +130,7 @@ For company profiles with website technologies, mail DNS and hiring evidence, se
 ## Verify the examples offline
 
 ```sh
-node --test tests/check-hiring.test.mjs workflows/company-research/smoke.test.mjs workflows/job-watchlist/*.test.mjs
+node --test tests/*.test.mjs workflows/company-research/smoke.test.mjs workflows/job-watchlist/*.test.mjs
 ```
 
 The [MIT license](LICENSE) covers the client, skill and example code. Original job listings belong to their respective publishers. Contact [contact@signalbeam.dev](mailto:contact@signalbeam.dev) about an incorrect company mapping or stale link.
