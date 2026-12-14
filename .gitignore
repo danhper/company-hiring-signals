@@ -1,0 +1,8 @@
+# Locally prepared lists and private Apify watchlist exports
+.signalbeam-watchlist/
+job-search.json
+watchlist-input.json
+hiring-watchlist.csv
+company-research.json
+.env
+.env.*

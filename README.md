@@ -21,7 +21,13 @@ At 16:21 UTC on 14 December 2026, [Linear](https://jobs.ashbyhq.com/linear) had 
 
 [Compare up to 100 employers](https://hiring.signalbeam.dev/company-watchlist?source=github) or explore the 20 tracked companies with the most newly observed openings. Download a free CSV of board counts and links. The browser matches your list locally. Blank counts mean unknown coverage.
 
-For individual listings with per-company caps, see the [optional Apify and MCP walkthrough](workflows/job-watchlist/). Two tested runs delivered three jobs each and skipped every earlier ID on the second check. The example uses a $0.01 pay-per-event limit per call. The free tool never starts a paid run.
+For individual listings, [preview a repeat export](workflows/job-watchlist/#repeat-from-the-terminal). Save the watchlist’s `job-search.json` in the toolkit directory. The preview runs offline.
+
+```sh
+node workflows/job-watchlist/repeat-watchlist.mjs job-search.json
+```
+
+Each live run requires an Apify token and a spending limit. Use `--next` to skip previously delivered job IDs and `--resume` to finish an interrupted download without starting another run. Two owner checks returned three jobs each with no duplicates. The [MCP walkthrough](workflows/job-watchlist/#run-manually-or-with-mcp) uses a $0.01 event ceiling per run. The free lookup cannot start a paid run.
 
 ## Compare up to ten companies
 
@@ -83,7 +89,7 @@ For company profiles with website technologies, mail DNS and hiring evidence, se
 ## Verify the examples offline
 
 ```sh
-node --test tests/check-hiring.test.mjs workflows/company-research/smoke.test.mjs workflows/job-watchlist/example.test.mjs
+node --test tests/check-hiring.test.mjs workflows/company-research/smoke.test.mjs workflows/job-watchlist/*.test.mjs
 ```
 
 The [MIT license](LICENSE) covers the client, skill and example code. Original job listings belong to their respective publishers. Contact [contact@signalbeam.dev](mailto:contact@signalbeam.dev) about an incorrect company mapping or stale link.

@@ -8,6 +8,52 @@ To search one company by title with a read-only agent, connect `https://hiring.s
 
 SignalBeam publishes the [Apify jobs Actor](https://apify.com/danhper/ats-remote-jobs-engine). Use it when you need individual job links, per-company limits and an exclusion list across checks. An Apify account is required for the examples below. At $0.002 per job, three results cost at most **$0.006 in job charges**. Verify current pricing and platform costs first.
 
+### Repeat from the terminal
+
+Use Node.js 22 or newer on macOS, Linux or WSL. [Download the toolkit](https://github.com/danhper/company-hiring-signals/archive/refs/heads/main.zip), extract it and review [the script](repeat-watchlist.mjs). The script uses the standard library and runs once per invocation. Run these commands from the downloaded hiring toolkit directory.
+
+```sh
+node workflows/job-watchlist/repeat-watchlist.mjs --demo
+node workflows/job-watchlist/repeat-watchlist.mjs job-search.json
+```
+
+On the [free company watchlist](https://hiring.signalbeam.dev/company-watchlist?source=github), use **Save JSON** and place `job-search.json` in the toolkit directory. It preserves checked companies with zero matches, the optional seven-day filter and your job caps. The script also accepts [call-actor.json](call-actor.json). The demo and preview show the limits without using the network or writing files.
+
+Set `APIFY_TOKEN` in your environment through your chosen secret store. Supply a new approval and a USD ceiling for each paid start. Apify requires at least $0.01 for the event ceiling. Review your account’s pricing and platform costs separately. The script passes the ceiling you supply without raising it. The example file’s MCP options do not approve a payment in this script.
+
+```sh
+node workflows/job-watchlist/repeat-watchlist.mjs job-search.json --live --max-charge-usd 0.01
+```
+
+The $0.01 example can return up to five jobs at $0.002 each. Your input may set a lower job limit. The ceiling applies to result events. Check Apify for any other platform costs.
+
+The script saves the approved search before asking Apify to start. It checks the resulting dataset against the run’s input and company coverage. In the private local `.signalbeam-watchlist/runs/RUN_ID/` folder, you’ll find the original rows in `JOBS.json`, a spreadsheet-safe `JOBS.csv` with job links, `RUN_SUMMARY.json` and the verified `NEXT_INPUT.json`. Review `RUN_SUMMARY.json` for unknown companies, incomplete coverage and spending limits. The output includes a summary even when the job count is zero.
+
+Preview or approve another check for the same watchlist. `--next` loads the saved search and applies the exclusions automatically.
+
+```sh
+node workflows/job-watchlist/repeat-watchlist.mjs --next
+node workflows/job-watchlist/repeat-watchlist.mjs --next --live --max-charge-usd 0.01
+```
+
+Run from the same directory each time, or include the same `--state DIR` in each command. Keep one state directory per watchlist. To change your companies or filters, start a separate state directory using a copy of the last verified `NEXT_INPUT.json` with your edits. Carry over the exclusions. When the Actor’s 10,000-ID limit is reached, the script reports any dropped IDs and stores them in `EXPIRED_JOB_IDS.json`. Those jobs may qualify again.
+
+In two owner tests on 14 December 2026, [the three-employer example](call-actor.json) returned three jobs per check with six distinct IDs. We deliberately interrupted the first request after Apify accepted it. The next command retrieved those results without starting another run. Owner tests do not measure buyer billing.
+
+#### Resume an interrupted export
+
+Use `--resume` with the same state directory and environment token. It retrieves an existing run and does not create a new one.
+
+```sh
+node workflows/job-watchlist/repeat-watchlist.mjs --resume
+```
+
+If the start timed out before a run ID was saved, find the matching start in [Apify Runs](https://console.apify.com/actors/runs). Check its start time, Actor, inputs and spending limit. Supply the ID with `--resume --run-id RUN_ID`. The script checks the Actor and saved inputs before adopting the run. If the lock remains after an interruption, check the process ID saved in `.signalbeam-watchlist/lock` and remove that lock file only after the process has exited.
+
+If verification fails, keep the pending checkpoint and review the run’s INPUT, dataset, RUN_SUMMARY and NEXT_INPUT in Apify. Retry retrieval with `--resume` if the records become available. If the run failed or you confirm the start never reached Apify, preserve the old folder for recovery and prepare a new state directory only after reconciling any delivered job IDs with your last verified exclusions. This protects your earlier results from another charge.
+
+### Run manually or with MCP
+
 **Without MCP**, prepare the Apify input in the free watchlist or use the `input` object in [call-actor.json](call-actor.json). The watchlist includes every covered company, including employers with zero jobs in the selected window. Open the [job search example](https://apify.com/danhper/ats-remote-jobs-engine/examples/jobs-by-company-domain), replace its sample JSON and review your limits. Choose Start only if you approve the run. The example on Apify initially shows a six-result search.
 
 **With MCP**, use an independent connection to the [official Apify server](https://docs.apify.com/mcp). In an OAuth-capable client, add this remote URL, sign in to your own account and review the requested permissions.
@@ -86,6 +132,6 @@ The next batch can contain older unreviewed listings. For a seven-day observatio
 
 Two owner runs on 14 December 2026 each delivered one engineering role per employer. The second skipped all three earlier jobs and returned six exclusions for the next check. Both recorded a $0.01 event limit. Coverage and live results can change.
 
-Run `node --test workflows/job-watchlist/example.test.mjs` from the repository root to check the examples offline. It reads local files only.
+Run `node --test workflows/job-watchlist/*.test.mjs` from the hiring toolkit directory to check the examples and repeat runner offline. The runner tests use temporary local files and simulated Apify responses.
 
 [Report an issue with the guide](mailto:contact@signalbeam.dev)
