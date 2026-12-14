@@ -87,7 +87,7 @@ test('one Stripe URL previews $0.003, uses a $0.01 cap and renders 166 dated tit
   const { plan, query, body } = prepare(input);
   assert.equal(plan.estimatedMaxUsd, '0.003');
   assert.deepEqual(query, { view: 'companyResearch', format: 'json', timeout: '180', maxTotalChargeUsd: '0.01' });
-  assert.deepEqual(body, { companyUrl: 'https://stripe.com', hiringTitleKeywords: ['engineer'] });
+  assert.deepEqual(body, { companyUrl: 'https://stripe.com', hiringTitleKeywords: ['engineer'], requireHiringEvidence: true });
   const [r] = report(input, [samples[0]]);
   assert.deepEqual([r.domain, r.review, r.matchingJobs, r.openJobs, r.matchingAdded7d],
     ['stripe.com', 'matches', 166, 731, 0]);
@@ -96,21 +96,27 @@ test('one Stripe URL previews $0.003, uses a $0.01 cap and renders 166 dated tit
   assert.equal(r.hiringCheckedAt, samples[0].hiringCheckedAt);
 });
 
-test('one batch, deduplicated hostnames in input order and blank hiring counts for uncovered Apify', () => {
+test('one batch, deduplicated hostnames and current counts from both indexed and newly linked boards', () => {
   const data = {
     domains: ['https://www.LINEAR.app/pricing', 'stripe.com', 'linear.app', 'apify.com'],
     hiringTitleKeywords: [' Engineer ', 'engineer'],
   };
   const { body, plan, query } = prepare(data);
-  assert.deepEqual(body, { domains: ['linear.app', 'stripe.com', 'apify.com'], companyResearch: true, hiringTitleKeywords: ['engineer'] });
+  assert.deepEqual(body, { domains: ['linear.app', 'stripe.com', 'apify.com'], companyResearch: true, hiringTitleKeywords: ['engineer'], requireHiringEvidence: true });
   assert.equal(plan.estimatedMaxUsd, '0.009');
   assert.equal(query.maxTotalChargeUsd, '0.01');
   const result = report(data, [...samples].reverse());
   assert.deepEqual(result.map(r => r.domain), body.domains);
-  assert.deepEqual(result.map(r => r.matchingJobs), [7, 166, null]);
-  assert.deepEqual(result.map(r => r.review), ['matches', 'matches', 'not_indexed']);
-  assert.equal(result[2].openJobs, null);
-  assert.equal(result[2].jobTitle1, null);
+  assert.deepEqual(result.map(r => r.matchingJobs), [7, 166, 9]);
+  assert.deepEqual(result.map(r => r.review), ['matches', 'matches', 'matches']);
+  assert.equal(result[2].openJobs, 14);
+  assert.equal(result[2].jobTitle1, samples[2].jobTitle1);
+  assert.equal(result[2].hiringVerification, 'employer_link');
+  assert.equal(result[2].hiringLinkSourceUrl, 'https://apify.com/jobs');
+  assert.equal(result[2].hiringProviders, 'ashby');
+  assert.equal(result[2].matchingAdded7d, null);
+  assert.equal(result[2].jobFirstSeenAt1, null);
+  assert.match(plan.billingRule, /checked board/);
   assert.equal(result[2].sourceUrl, 'https://apify.com/');
 });
 
@@ -126,6 +132,7 @@ test('hard limit of ten sites and a cap from $0.01 to $0.03 for every permitted 
     { companyUrl: 'https://site.example.com/?key=value' }, { companyUrl: 'localhost' },
     { companyUrl: 'http://127.0.0.1' }, { companyUrl: 'https://host.local' },
     { companyUrl: 'https://user' + '@' + 'site.example.com' }, { companyUrl: 'javascript:void(0)' },
+    { ...input, requireHiringEvidence: 0 }, { ...input, requireHiringEvidence: 'false' },
     { ...input, includeContacts: true }, { ...input, maxTotalChargeUsd: 10 },
     { ...input, hiringTitleKeywords: [''] }, { ...input, hiringTitleKeywords: Array(26).fill('word') },
   ]) assert.throws(() => prepare(invalid));
@@ -165,4 +172,44 @@ test('partial or rejected requests preserve one diagnostic per site without copy
     assert.ok(results.every(r => r.openJobs === null));
     assert.doesNotMatch(JSON.stringify(results), /excluded/);
   }
+});
+
+test('linked rows require first-party proof, provider sources and no imputed history', () => {
+  const direct = samples[2];
+  const check = patch => report({ companyUrl: direct.domain }, [{ ...direct, ...patch }])[0];
+  for (const patch of [
+    { hiringLinkSourceUrl: null }, { hiringLinkSourceUrl: 'https://apify.com.other.com/jobs' },
+    { hiringSourceUrls: 'https://jobs.ashbyhq.com.evil.com/apify' }, { hiringSourceUrls: null },
+    { matchingAdded7d: 0 }, { added7d: 1 }, { jobFirstSeenAt1: samples[0].jobFirstSeenAt1 },
+    { hiringBaselineAt: direct.hiringAsOf }, { hiringVerification: 'index' }, { jobUrl1: null },
+    { hiringStatus: 'not_indexed' }, { matchingJobs: direct.openJobs + 1 },
+  ]) {
+    const row = check(patch);
+    assert.equal(row.review, 'incomplete_evidence');
+    assert.equal(row.matchingJobs, null);
+    assert.equal(row.hiringLinkSourceUrl, null);
+    assert.equal(row.jobUrl1, null);
+  }
+  assert.equal(check({ openJobs: 0, matchingJobs: 0 }).review, 'no_openings');
+  assert.equal(check({ matchingJobs: 0 }).review, 'no_match');
+});
+
+test('a missing board is unresolved in the default mode, and general research requires explicit opt-out', () => {
+  const site = { companyUrl: 'https://apify.com' };
+  const unknown = { ...samples[2], hiringStatus: 'not_indexed', openJobs: null, matchingJobs: null,
+    jobTitle1: null, jobUrl1: null, hiringLinkSourceUrl: null, hiringVerification: null };
+  assert.equal(prepare(site).body.requireHiringEvidence, true);
+  for (const reason of ['ambiguous', 'unavailable', 'incomplete', 'blocked', 'not_found', 'unverified']) {
+    const row = report(site, [{ ...unknown, status: 'error', hiringVerification: reason }])[0];
+    assert.equal(row.review, 'unresolved_board');
+    assert.equal(row.matchingJobs, null);
+    assert.equal(row.hiringVerification, reason);
+  }
+  const general = { ...site, requireHiringEvidence: false };
+  assert.equal(prepare(general).body.requireHiringEvidence, false);
+  assert.match(prepare(general).plan.billingRule, /outside hiring/);
+  const [r] = report(general, [unknown]);
+  assert.equal(r.review, 'not_indexed');
+  assert.equal(r.openJobs, null);
+  assert.equal(r.companyName, 'Apify');
 });

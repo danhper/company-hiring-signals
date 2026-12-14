@@ -49,7 +49,7 @@ Try asking “Which titles at linear.app mention design? Give the checked time, 
 
 ## Optional company research workflow
 
-For company profiles with website technologies, mail DNS and hiring evidence, see the [n8n workflow and Clay instructions](workflows/company-research/). The included sample and tests work offline. SignalBeam publishes the optional [paid Apify Actor](https://apify.com/danhper/domain-lead-intelligence/examples/company-researcher). **A successful website profile costs $0.003, including when hiring coverage is unknown.** Review the estimate before running it. The free lookup, agent skill and command-line client never start a paid run.
+For company profiles with website technologies, mail DNS and hiring evidence, see the [n8n workflow and Clay instructions](workflows/company-research/). The included sample and tests work offline. SignalBeam publishes the optional [paid Apify Actor](https://apify.com/danhper/domain-lead-intelligence/examples/hiring-by-domain). **The workflow defaults to $0.003 per profile with a verified job count.** It can follow the employer’s own careers link when the free index has no current board. Verified zero counts are billed. Unknown counts are free with `requireHiringEvidence` enabled. General website research can charge outside hiring coverage. Review the estimate before running it. The free lookup, agent skill and command-line client never start a paid run.
 
 ## Verify the examples offline
 
