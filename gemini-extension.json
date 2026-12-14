@@ -1,0 +1,17 @@
+{
+  "name": "company-hiring-signals",
+  "version": "1.0.0",
+  "description": "Check employer coverage, count open roles by title, and find original job postings with SignalBeam.",
+  "mcpServers": {
+    "signalbeam-hiring": {
+      "type": "http",
+      "url": "https://hiring.signalbeam.dev/mcp?source=gemini",
+      "includeTools": [
+        "list_employers",
+        "get_company_hiring",
+        "search_ats_jobs",
+        "search_hiring_signals"
+      ]
+    }
+  }
+}

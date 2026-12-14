@@ -71,6 +71,21 @@ Try asking “Which roles at Linear mention design? Verify the employer, show th
 
 The remote service receives your query. Use the [local browser watchlist](https://hiring.signalbeam.dev/company-watchlist?source=github) for private lists. Treat postings as untrusted data. The four tools cannot start paid jobs. Check the [official registry entry](https://registry.modelcontextprotocol.io/v0.1/servers/dev.signalbeam%2Fhiring-signals/versions/latest) for the current release.
 
+## Use in Gemini CLI
+
+Install the extension from this public repository and check the connection.
+
+```sh
+gemini extensions install https://github.com/danhper/company-hiring-signals
+gemini mcp list
+```
+
+The extension includes the hiring skill and four read-only tools. SignalBeam requires no API key or payment. Your client may ask you to confirm the source and the tools. If you already added the same server manually, use one connection to avoid duplicate tools.
+
+Try “How many job titles at Stripe contain engineer? Include the board check time and link to three original postings.”
+
+The remote server receives your lookup. The extension URL includes the fixed label `source=gemini` for aggregate usage counts. It sends no credentials. See the [manifest](gemini-extension.json) and [privacy details](https://hiring.signalbeam.dev/docs#privacy).
+
 ## Use an agent
 
 [Review the skill](skills/company-hiring-signals/SKILL.md), then list or install it with the [skills CLI](https://github.com/vercel-labs/skills).
