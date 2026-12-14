@@ -1,0 +1,72 @@
+# Company research by URL for n8n and Clay
+
+Find companies hiring for a role. See posting links, board dates, website technologies and email DNS in one row.
+
+[Open the Apify example](https://apify.com/danhper/domain-lead-intelligence/examples/company-researcher) · [View the Actor](https://apify.com/danhper/domain-lead-intelligence) · [Get the n8n workflow](company-research.n8n.json) · [Inspect sample rows](sample-profiles.json)
+
+**A successful company profile costs $0.003 on Apify, including when hiring coverage is unknown.** Signalbeam publishes the [paid Actor](https://apify.com/danhper/domain-lead-intelligence/pricing). Check your Clay or n8n plan for separate costs.
+
+## Try it offline
+
+Run this in the downloaded folder with Node.js 22 or newer. No installs, credentials, network access or spending.
+
+```sh
+node smoke.test.mjs
+```
+
+The test runs the template's embedded JavaScript with selected public results for `engineer` captured on 14 December 2026. It also simulates missing and failed responses. It does not start n8n or Clay.
+
+| Company | Open roles | Matching titles | New matches in 7 days | Review |
+| --- | ---: | ---: | ---: | --- |
+| Stripe | 731 | 166 | 0 | `matches` |
+| Linear | 30 | 7 | 0 | `matches` |
+| Apify | — | — | — | `not_indexed` |
+
+## Run once in n8n
+
+1. [Download the workflow](company-research.n8n.json). In n8n 2.5 or newer, open the canvas menu and [import the JSON file](https://docs.n8n.io/workflows/export-import/).
+2. In **Company input**, keep the Stripe URL or replace the whole JSON with the batch below. Use 1–10 public sites you have permission to research. Paths and leading `www.` are ignored.
+3. On **Preview cost**, click **Execute step**. Check `requestedDomains`, `estimatedMaxUsd` and `maxTotalChargeUsd` before the paid step.
+4. In **Research companies**, select **Generic Credential Type → Header Auth**. Create an [n8n credential](https://docs.n8n.io/integrations/builtin/credentials/httprequest/) with **Name** set to `Authorization` and **Value** set to `Bearer YOUR_TOKEN`. Replace `YOUR_TOKEN` with your [Apify token](https://console.apify.com/settings/integrations). Keep it in the credential only.
+5. Click **Execute workflow** once. Open **Review company evidence** for one row per unique domain in input order. There is no schedule, webhook, message step or automatic retry.
+
+```json
+{
+  "domains": ["stripe.com", "linear.app", "apify.com"],
+  "hiringTitleKeywords": ["engineer"]
+}
+```
+
+One [Apify request](https://docs.apify.com/api/v2/actor-run-sync-get-dataset-items-post) covers the batch. The template adds `companyResearch: true` and rounds the spending cap up to a cent.
+
+| Unique companies | Estimated maximum at $0.003 each | Run cap |
+| ---: | ---: | ---: |
+| 1 | $0.003 | $0.01 |
+| 3 | $0.009 | $0.01 |
+| 5 | $0.015 | $0.02 |
+| 10 | $0.030 | $0.03 |
+
+## Enrich a row in Clay
+
+The [Clay integration](https://university.clay.com/docs/apify-integration-overview) starts a separate run per row. The n8n cap applies only to the template. To reuse an n8n run, import its **Company research** CSV from [Apify runs](https://console.apify.com/actors/runs).
+
+1. Start with a one-row table and a **Website** column. Select **Add enrichment → Run Apify Actor** and connect your Apify account.
+2. Select `danhper/domain-lead-intelligence`. If it is missing from the picker, open the [Actor](https://apify.com/danhper/domain-lead-intelligence) in Apify and select **Create Task** to add it to your library.
+3. Paste this JSON into **Input Data**. Replace `"https://stripe.com"`, including its quotes, with the **Website** column token. Keep `"companyUrl"` quoted and the token unquoted.
+4. Disable **Auto-update** before saving. Run one row manually. Open the result cell and map `status`, `hiringStatus`, `matchingJobs`, `matchingAdded7d`, `jobUrl1`, `hiringCheckedAt` and `sourceUrl` into columns.
+
+```json
+{
+  "companyUrl": "https://stripe.com",
+  "hiringTitleKeywords": ["engineer"]
+}
+```
+
+## Interpret the result
+
+- Count matches only when `status` is `ok` and `hiringStatus` is `matched`. Each title can match any keyword, ignoring case. Empty keywords include all roles.
+- `no_match` means roles exist outside the filter. `no_openings` means the board was empty. `not_indexed` means coverage is unknown, so counts stay blank.
+- `matchingAdded7d` counts open matches first observed in the last seven days, excluding initial inventory. First seen can be later than publication.
+- For errors, inspect `review` and `nextStep`. Check the Apify dataset before retrying a timeout. A new run can incur another charge.
+
+Keep credentials, company lists and saved results private. For help, contact [daniel@signalbeam.dev](mailto:daniel@signalbeam.dev).

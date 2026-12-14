@@ -1,0 +1,60 @@
+# Company hiring signals
+
+Is a specific employer hiring for a role? Check a company domain and a title phrase against a recent public job board. Get a count, the time of the check and up to three original job links.
+
+[Try a company lookup](https://hiring.signalbeam.dev/company-hiring?source=github) · [API guide](https://hiring.signalbeam.dev/docs?source=github) · [Read the agent skill](skills/company-hiring-signals/SKILL.md) · [n8n and Clay](workflows/company-research/)
+
+## Try it in a browser or terminal
+
+[Open this JSON response](https://hiring.signalbeam.dev/api/company?domain=linear.app&title=communications&source=github) or copy the command. The public lookup requires no API key, account or payment.
+
+```sh
+curl -fsSG 'https://hiring.signalbeam.dev/api/company' \
+  --data-urlencode 'domain=linear.app' \
+  --data-urlencode 'title=communications' \
+  --data-urlencode 'source=github'
+```
+
+At 16:21 UTC on 14 December 2026, [Linear](https://jobs.ashbyhq.com/linear) had 31 open roles. One title matched `communications`. The [opening](https://jobs.ashbyhq.com/linear/1bae004d-d353-483d-8615-49b6ee5a6701) was published at 15:57 UTC and first seen at 16:21 UTC. The live results can change.
+
+## Compare up to ten companies
+
+With Node.js 22 or newer, run these commands in the downloaded repository. The client has no package dependencies. Each unique domain makes one read-only request.
+
+```sh
+node check-hiring.mjs stripe.com linear.app --title engineer
+node check-hiring.mjs stripe.com linear.app --title 'product manager' --csv > roles.csv
+node check-hiring.mjs linear.app --json
+```
+
+Include only public employer domains and search phrases you are comfortable sending to `hiring.signalbeam.dev`. Keep private lists and identifiers out of public lookups. The optional `source` field is a fixed channel label. The client sends `github`.
+
+- `matched` means there was a complete board to check. `matchingJobs` counts open titles containing the phrase, ignoring ASCII case. `engineer` also matches `engineering`. Omit the phrase for all open roles.
+- `matchingAdded7d` counts still-open matches first seen after the initial scan, from `observedSince` through `checkedAt`. The window may be shorter than seven days. There is no history before the initial scan.
+- `not_indexed` and `unavailable` leave counts blank. Coverage is limited to selected Greenhouse, Lever and Ashby boards. Check the employer website directly for unresolved companies.
+- A request or validation failure yields `error` for that row and exit code 1. Invalid arguments yield exit code 2 before any network request.
+
+Job openings can close. Verify the original posting before applying or relying on a particular vacancy. Openings alone cannot establish headcount growth.
+
+## Use an agent
+
+[Review the skill](skills/company-hiring-signals/SKILL.md), then list or install it with the [skills CLI](https://github.com/vercel-labs/skills).
+
+```sh
+npx skills add https://hiring.signalbeam.dev --list
+npx skills add danhper/company-hiring-signals --skill company-hiring-signals
+```
+
+Try asking “Which titles at linear.app mention design? Give the checked time, the total, recent additions and source links.” This skill contains instructions only. It requires HTTPS access to the public API.
+
+## Optional company research workflow
+
+For company profiles with website technologies, mail DNS and hiring evidence, see the [n8n workflow and Clay instructions](workflows/company-research/). The included sample and tests work offline. SignalBeam publishes the optional [paid Apify Actor](https://apify.com/danhper/domain-lead-intelligence/examples/company-researcher). **A successful website profile costs $0.003, including when hiring coverage is unknown.** Review the estimate before running it. The free lookup, agent skill and command-line client never start a paid run.
+
+## Verify the examples offline
+
+```sh
+node --test tests/check-hiring.test.mjs workflows/company-research/smoke.test.mjs
+```
+
+The [MIT license](LICENSE) covers the client, skill and example code. Original job listings belong to their respective publishers. Contact [daniel@signalbeam.dev](mailto:daniel@signalbeam.dev) about an incorrect company mapping or stale link.
