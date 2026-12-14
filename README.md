@@ -17,6 +17,8 @@ curl -fsSG 'https://hiring.signalbeam.dev/api/company' \
 
 At 16:21 UTC on 14 December 2026, [Linear](https://jobs.ashbyhq.com/linear) had 31 open roles. One title matched `communications`. The [opening](https://jobs.ashbyhq.com/linear/1bae004d-d353-483d-8615-49b6ee5a6701) was published at 15:57 UTC and first seen at 16:21 UTC. The live results can change.
 
+Prefer Postman? Import the [read-only Postman collection](workflows/hiring-api/).
+
 ## Which companies are hiring SDRs?
 
 [Download the Excel workbook](https://raw.githubusercontent.com/danhper/company-hiring-signals/main/workflows/sdr-hiring/signalbeam-sdr-hiring-lookup.xlsx) or [check your list in the browser](https://hiring.signalbeam.dev/companies-hiring-sdrs?source=github). Both are free. Paste up to 100 company domains into the workbook to get SDR opening counts, check dates and an example posting per employer. The workbook starts with a 14 December 2026 snapshot. [Refresh it from the public CSV](workflows/sdr-hiring/#refresh-the-snapshot) before using the results.
@@ -130,7 +132,7 @@ For company profiles with website technologies, mail DNS and hiring evidence, se
 ## Verify the examples offline
 
 ```sh
-node --test tests/*.test.mjs workflows/company-research/smoke.test.mjs workflows/job-watchlist/*.test.mjs
+node --test tests/*.test.mjs workflows/*/*.test.mjs
 ```
 
 The [MIT license](LICENSE) covers the client, skill and example code. Original job listings belong to their respective publishers. Contact [contact@signalbeam.dev](mailto:contact@signalbeam.dev) about an incorrect company mapping or stale link.
