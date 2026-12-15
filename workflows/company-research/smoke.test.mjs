@@ -266,10 +266,24 @@ test('partial or rejected requests preserve one diagnostic per site without copy
 
 test('linked rows require first-party proof, provider sources and no imputed history', () => {
   const direct = samples[2];
+  const [eu] = report({ companyUrl: 'https://acme.eu', companyResearch: true }, [{
+    ...direct, domain: 'acme.eu', companyName: 'Acme', sourceUrl: 'https://acme.eu/',
+    careersUrl: 'https://acme.eu/careers', hiringLinkSourceUrl: 'https://acme.eu/careers',
+    hiringProviders: 'greenhouse', hiringSourceUrls: 'https://job-boards.eu.greenhouse.io/acme',
+    jobUrl1: 'https://job-boards.eu.greenhouse.io/acme/jobs/123',
+  }]);
+  assert.equal(eu.review, 'matches');
+  assert.equal(eu.openJobs, direct.openJobs);
+  assert.equal(eu.matchingJobs, direct.matchingJobs);
+  assert.equal(eu.hiringSourceUrls, 'https://job-boards.eu.greenhouse.io/acme');
+  assert.equal(eu.jobTitle1, direct.jobTitle1);
+  assert.equal(eu.jobUrl1, 'https://job-boards.eu.greenhouse.io/acme/jobs/123');
   const check = patch => report({ companyUrl: direct.domain, companyResearch: true }, [{ ...direct, ...patch }])[0];
   for (const patch of [
     { hiringLinkSourceUrl: null }, { hiringLinkSourceUrl: 'https://apify.com.other.com/jobs' },
     { hiringSourceUrls: 'https://jobs.ashbyhq.com.evil.com/apify' }, { hiringSourceUrls: null },
+    { hiringSourceUrls: 'https://boards.eu.greenhouse.io/acme' },
+    { hiringSourceUrls: 'https://job-boards.eu.greenhouse.io.evil.com/acme' },
     { matchingAdded7d: 0 }, { added7d: 1 }, { jobFirstSeenAt1: samples[0].jobFirstSeenAt1 },
     { hiringBaselineAt: direct.hiringAsOf }, { hiringVerification: 'index' }, { jobUrl1: null },
     { hiringStatus: 'not_indexed' }, { matchingJobs: direct.openJobs + 1 },
