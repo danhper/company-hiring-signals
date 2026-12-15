@@ -144,6 +144,36 @@ test('500 employers reuse the same spending and job limits, and 501 stop before 
   await assert.rejects(fs.stat(invalid.dir), {code:'ENOENT'});
 });
 
+test('explicitly disabled employer memory is the same as the ordinary local watchlist', async t => {
+  const ctx = await setup(t, { ...search, skipEmployersFor14Days: false });
+  assert.equal(await ctx.preview(failFetch), 0, ctx.output.join('\n'));
+  const first = fake(t, {
+    posted: async input => assert.equal(Object.hasOwn(input, 'skipEmployersFor14Days'), false),
+    rawNext: { skipEmployersFor14Days: false },
+  });
+  assert.equal(await ctx.live(first.fetchFn), 0, ctx.output.join('\n'));
+  assert.equal(postCount(first.requests), 1);
+  assert.equal(await ctx.preview(failFetch, ['--next']), 0);
+});
+
+test('a named watchlist or enabled employer memory cannot turn into a local order', async t => {
+  for (const fields of [
+    { watchlistName: 'example' },
+    { watchlistName: 'example', skipEmployersFor14Days: true },
+    { skipEmployersFor14Days: true },
+  ]) {
+    const ctx = await setup(t, { ...search, ...fields });
+    assert.equal(await ctx.live(failFetch), 1);
+    assert.match(ctx.output.join('\n'), /named watchlists.*Apify/i);
+    await assert.rejects(fs.stat(ctx.dir), {code: 'ENOENT'});
+  }
+  for (const flag of [null, 0, 'false']) {
+    const ctx = await setup(t, { ...search, skipEmployersFor14Days: flag });
+    assert.equal(await ctx.live(failFetch), 1);
+    await assert.rejects(fs.stat(ctx.dir), {code: 'ENOENT'});
+  }
+});
+
 test('invalid ceiling, missing approval, missing token and broader searches make no request', async t => {
   const ctx = await setup(t);
   for (const amount of ['0', '0.009', '0.0099999999999999999', '1e2', 'Infinity', '-1']) {
@@ -242,6 +272,7 @@ test('coverage, next-input, URL and paid row mismatches keep the checkpoint', as
   for (const opts of [
     { summary: { pushedJobs: 0 } }, { summary: { domainCoverage: [] } },
     { rawNext: { companyDomains: ['linear.app'] } }, { rawNext: { excludeJobIds: [] } },
+    { rawNext: { skipEmployersFor14Days: true } }, { rawNext: { watchlistName: 'changed' } },
     { jobs: [{ ...job, url: 'javascript:alert(1)' }] },
     { jobs: [{ ...job, domain: 'zero.example' }] },
     { jobs: [job, { ...job, id: 'ashby_2' }] },

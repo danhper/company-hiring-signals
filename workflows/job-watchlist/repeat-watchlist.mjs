@@ -40,6 +40,7 @@ function strings(value, key, limit) {
 // input cannot silently broaden or otherwise change the supported watchlist.
 const DEFAULTS = {
   companyBoards: [], remoteBoards: [], keywords: [], excludeKeywords: [], locations: [],
+  skipEmployersFor14Days: false,
   remoteScope: 'any', seniority: 'any', salaryMatch: 'floor', includeFullDescription: false,
 };
 const WATCHLIST_FIELDS = new Set([
@@ -50,6 +51,9 @@ const WATCHLIST_FIELDS = new Set([
 function normalizeInput(input) {
   if (!isObject(input) || input.searchIndex !== true) {
     throw new Error('Use a company watchlist export with searchIndex set to true.');
+  }
+  if (Object.hasOwn(input, 'watchlistName') || input.skipEmployersFor14Days === true) {
+    throw new Error('Use named watchlists and the 14-day employer filter on Apify. Local history remembers job IDs only. Never remove a watchlist name to retry a paid run.');
   }
   for (const key of Object.keys(input)) {
     if (WATCHLIST_FIELDS.has(key)) continue;
@@ -327,7 +331,13 @@ function verifyExport(input, jobs, summary, rawNext) {
   const ordered = [...excluded];
   const expired = ordered.slice(0, Math.max(0, ordered.length - EXCLUSION_LIMIT));
   const expected = { ...input, excludeJobIds: ordered.slice(expired.length) };
-  if (!isDeepStrictEqual(normalizeInput(rawNext), expected) || summary.expiredExcludedIds !== expired.length) {
+  let verifiedNext;
+  try {
+    verifiedNext = normalizeInput(rawNext);
+  } catch {
+    invalid('NEXT_INPUT has unsupported settings. Keep the checkpoint and inspect the existing run before continuing.');
+  }
+  if (!isDeepStrictEqual(verifiedNext, expected) || summary.expiredExcludedIds !== expired.length) {
     invalid('NEXT_INPUT changes the search or disagrees with the delivered and expired IDs.');
   }
   return { next: expected, expired };

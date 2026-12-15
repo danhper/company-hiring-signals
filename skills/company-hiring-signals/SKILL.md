@@ -49,4 +49,6 @@ Report the number covered out of the total. For a unique match with a valid `che
 
 The free CSV answers coverage questions. If the user asks for a bulk or repeat job export, the same watchlist can prepare optional Apify input. Review the domains, filters and maximum jobs with them before sharing any list with Apify. Get explicit approval for paid use and its budget. At $0.002 per delivered job, five results cost $0.01. Each run can charge again.
 
-For repeat exports, choose **Skip jobs already delivered** before the first run and reuse the same watchlist name. Inspect `RUN_SUMMARY.watchlistHistory` for capacity and unconfirmed deliveries before retrying. The local comparison starts no runs.
+For repeat exports, choose **Skip jobs already delivered** before the first run and reuse the same watchlist name. Inspect `RUN_SUMMARY.watchlistHistory` for capacity and unconfirmed deliveries before retrying.
+
+For an employer shortlist, **Skip repeat employers for 14 days** limits delivery to one job per exact domain over 14 UTC dates. Keep the same watchlist name and option enabled. The named queue stores salted employer hashes and dates from opted-in runs. The filter cannot see manual reviews or earlier ID-only deliveries. Use `RUN_SUMMARY.skippedEmployers` to count employers where it withheld another matching job. The local comparison starts no runs.

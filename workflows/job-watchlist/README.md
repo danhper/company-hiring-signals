@@ -20,6 +20,12 @@ SignalBeam publishes the [Apify jobs Actor](https://apify.com/danhper/ats-remote
 
 For an export you run in the [Apify console](https://apify.com/danhper/ats-remote-jobs-engine/examples/jobs-by-company-domain), enter a name such as `sales-team` in `watchlistName` before the first run. Reuse it with the same account to skip previously delivered IDs. Each run still needs to be started. If you prefer to keep the IDs locally, leave the name empty and use [the terminal workflow](#repeat-from-the-terminal).
 
+**One job per employer for two weeks.** In the [watchlist builder](https://hiring.signalbeam.dev/company-watchlist?source=github#bulk), choose **Skip jobs already delivered**, enter a name and choose **Skip repeat employers for 14 days**. The saved Apify input includes `skipEmployersFor14Days: true` and `maxJobsPerCompany: 1`. Keep the same watchlist name and both settings for each check.
+
+If the first delivery is on June 1 UTC, another job at that domain can appear from June 15. The original job stays excluded. Another employer can fill the slot in the meantime. Only opted-in deliveries start the clock. The queue stores salted domain hashes and delivery dates. The same name shares history across searches. Shared domains count together. Check `RUN_SUMMARY.skippedEmployers` to see how many domains had a different matching job withheld.
+
+The local terminal workflow below remembers delivered job IDs only. It rejects named exports so that an existing list cannot accidentally start over and charge for the same jobs. A new local history cannot recover IDs stored in an Apify queue.
+
 - A name can contain 1 to 40 lowercase letters, digits and single separating hyphens. Choose a non-sensitive name. A new name starts with no history.
 - A [named request queue](https://docs.apify.com/platform/storage/request-queue) stores the IDs and delivery state. Apify stores the run input and results separately. At 10,000 IDs the list stops delivering. Deleting its queue can repeat charges. If delivery is uncertain, the Actor skips those IDs and lists them in `RUN_SUMMARY.watchlistHistory` for review.
 - Under **Output**, download the job listings and `COMPANY_STATUS.csv`. Join them on `domain`. A company can have matching jobs left over after the delivery cap. Check `eligibleJobs` and `deliveredJobs`. A blank job count means coverage was unavailable.

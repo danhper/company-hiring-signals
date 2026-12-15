@@ -33,7 +33,9 @@ For another title, use `sales-development`, `customer-success`, `security-engine
 
 [Compare up to 5,000 company domains](https://hiring.signalbeam.dev/company-watchlist?source=github) from a pasted list, CSV or TSV. Try the [sample spreadsheet](workflows/job-watchlist/sample-employers.csv). The browser downloads the public directory and checks your list locally. Download free counts and board links, including blank counts for unknown employers. You can also explore the 20 tracked companies with the most newly observed openings.
 
-For individual listings, [preview a repeat export](workflows/job-watchlist/#repeat-from-the-terminal). Save the watchlist’s `job-search.json` in the toolkit directory. The preview runs offline.
+To get at most one job per employer in 14 UTC dates, [use a named watchlist on Apify](workflows/job-watchlist/#use-the-same-input-on-apify). Keep the name and the employer filter enabled across runs.
+
+For a [repeat export with local job ID history](workflows/job-watchlist/#repeat-from-the-terminal), leave the watchlist name empty. Save `job-search.json` in the toolkit directory. The preview runs offline.
 
 ```sh
 node workflows/job-watchlist/repeat-watchlist.mjs job-search.json
