@@ -13,9 +13,18 @@ const ALLOWED_ROUTES = new Map([
   ["/api/jobs", new Set(["q", "company", "newWithinDays", "provider", "remoteOnly", "remoteScope", "seniority", "minSalaryUsd", "limit"])],
   ["/api/signals", new Set(["q", "tech", "department", "minOpenJobs", "remoteOnly", "limit"])],
   ["/sdr-hiring.csv", new Set()],
+  ["/api/recruitment-leads", new Set(["role", "maxDays"])],
 ]);
 
 const DEPARTMENTS = new Set(["ai_ml", "engineering", "sales_gtm", "security", "data"]);
+const RECRUITING_ROLES = new Set([
+  "account-executive",
+  "sales-development",
+  "customer-success",
+  "security-engineer",
+  "senior-software-engineer",
+]);
+const RECRUITING_MAX_DAYS = new Set([37, 90]);
 
 function collectKeys(value, out = new Set()) {
   if (Array.isArray(value)) {
@@ -57,7 +66,7 @@ test("collection matches Postman v2.1.0 structure and has a clear first call", (
   assert.match(collection.info._postman_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.ok(collection.info.name.length > 0);
   assert.match(collection.info.description, /apify\.com\/danhper\/ats-remote-jobs-engine\/examples\//);
-  assert.ok(Array.isArray(collection.item) && collection.item.length >= 3 && collection.item.length <= 6);
+  assert.ok(Array.isArray(collection.item) && collection.item.length === 6);
 
   const first = collection.item[0];
   assert.match(first.name, /First Call/i);
@@ -124,8 +133,22 @@ test("all request URLs match documented hiring API routes and literal examples",
       if (key === "department") {
         assert.ok(DEPARTMENTS.has(value));
       }
+      if (key === "role") {
+        assert.ok(RECRUITING_ROLES.has(value));
+      }
+      if (key === "maxDays") {
+        const n = Number(value);
+        assert.ok(Number.isInteger(n) && RECRUITING_MAX_DAYS.has(n));
+      }
     }
   }
+
+  const sixth = collection.item[5];
+  assert.equal(sixth.request.url.raw, "https://hiring.signalbeam.dev/api/recruitment-leads?role=account-executive&maxDays=37");
+  assert.deepEqual(
+    sixth.request.header.map((h) => [h.key, h.value]),
+    [["Accept", "application/json"]],
+  );
 });
 
 test("documentation links the collection, all requests, n8n Cloud guide, and voluntary Apify examples", () => {
@@ -141,4 +164,16 @@ test("documentation links the collection, all requests, n8n Cloud guide, and vol
   assert.ok(guide.includes("https://apify.com/danhper/ats-remote-jobs-engine/examples/companies-hiring-sdrs"));
   assert.ok(toolkitReadme.includes("workflows/hiring-api/"));
   assert.ok(toolkitReadme.includes("workflows/*/*.test.mjs"));
+
+  for (const doc of [guide, toolkitReadme]) {
+    assert.ok(doc.includes("https://hiring.signalbeam.dev/recruitment-leads?source=github"));
+    assert.ok(doc.includes("https://hiring.signalbeam.dev/recruitment-leads.csv?source=github"));
+    assert.ok(doc.includes("/api/recruitment-leads?role=account-executive&maxDays=37"));
+    assert.ok(doc.includes("maxDays=90"));
+    for (const role of RECRUITING_ROLES) {
+      assert.ok(doc.includes(role), `Doc missing role slug: ${role}`);
+    }
+    assert.doesNotMatch(doc, /\/api\/recruitment-leads[^)\s]*source=/);
+  }
+  assert.ok(toolkitReadme.includes("https://hiring.signalbeam.dev/api/recruitment-leads?role=account-executive&maxDays=37"));
 });

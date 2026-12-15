@@ -22,6 +22,13 @@ https://raw.githubusercontent.com/danhper/company-hiring-signals/main/workflows/
 | **3. Find Newly Observed Hiring Changes (7d)** | Newly observed open roles in the last 7 days | `GET /api/jobs?newWithinDays=7&remoteOnly=true&limit=5` |
 | **4. Research Accounts by Tech & Department** | Employers mentioning Snowflake with Data openings | `GET /api/signals?tech=snowflake&department=data&limit=5` |
 | **5. Download SDR Hiring CSV** | Ready-to-import CSV of employers hiring SDRs | `GET /sdr-hiring.csv` |
+| **6. Find Account Executive Postings (30-37d)** | Weekly staffing check for Account Executive listings dated 30 to 37 days ago | `GET /api/recruitment-leads?role=account-executive&maxDays=37` |
+
+## Weekly staffing shortlist
+
+Run [request 6](https://hiring.signalbeam.dev/api/recruitment-leads?role=account-executive&maxDays=37) to find Account Executive postings dated 30 to 37 days ago. Compare each source date and board check with the original employer listing. Employers can refresh a date, so check the role before adding it to your list.
+
+Use `role=sales-development`, `customer-success`, `security-engineer` or `senior-software-engineer` for other titles. Set `maxDays=90` for the wider 30–90 day window. Get a [public CSV](https://hiring.signalbeam.dev/recruitment-leads.csv?source=github) or [match clients privately in the browser](https://hiring.signalbeam.dev/recruitment-leads?source=github). A domain in `domains` was checked even if there are no matching `rows`. Coverage outside this list is unknown.
 
 ## Optional capped batch exports
 

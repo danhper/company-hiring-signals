@@ -23,6 +23,12 @@ Prefer Postman? Import the [read-only Postman collection](workflows/hiring-api/)
 
 [Download the Excel workbook](https://raw.githubusercontent.com/danhper/company-hiring-signals/main/workflows/sdr-hiring/signalbeam-sdr-hiring-lookup.xlsx) or [check your list in the browser](https://hiring.signalbeam.dev/companies-hiring-sdrs?source=github). Both are free. Paste up to 100 company domains into the workbook to get SDR opening counts, check dates and an example posting per employer. The workbook starts with a 14 December 2026 snapshot. [Refresh it from the public CSV](workflows/sdr-hiring/#refresh-the-snapshot) before using the results.
 
+## Which jobs passed 30 days this week?
+
+[Check the weekly shortlist](https://hiring.signalbeam.dev/recruitment-leads?source=github) for Account Executive postings dated 30 to 37 days ago. Match a client CSV or TSV in your browser, or download the public [CSV](https://hiring.signalbeam.dev/recruitment-leads.csv?source=github) or [JSON](https://hiring.signalbeam.dev/api/recruitment-leads?role=account-executive&maxDays=37). Check the employer link and compare the source date with the last board check. A repost can reset the date.
+
+For another title, use `sales-development`, `customer-success`, `security-engineer` or `senior-software-engineer` as the `role`. Set `maxDays=90` for the wider 30–90 day window.
+
 ## Check a spreadsheet of company domains
 
 [Compare up to 5,000 company domains](https://hiring.signalbeam.dev/company-watchlist?source=github) from a pasted list, CSV or TSV. Try the [sample spreadsheet](workflows/job-watchlist/sample-employers.csv). The browser downloads the public directory and checks your list locally. Download free counts and board links, including blank counts for unknown employers. You can also explore the 20 tracked companies with the most newly observed openings.

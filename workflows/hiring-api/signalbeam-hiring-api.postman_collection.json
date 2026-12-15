@@ -260,6 +260,46 @@
         "description": "Download the public SDR hiring CSV for all covered employers, including SDR opening counts (`sdrJobs`), 7-day SDR additions (`added7d`), total `openJobs`, check timestamps, and an example posting URL per hiring company."
       },
       "response": []
+    },
+    {
+      "name": "6. Find Account Executive Postings (30-37d)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "https://hiring.signalbeam.dev/api/recruitment-leads?role=account-executive&maxDays=37",
+          "protocol": "https",
+          "host": [
+            "hiring",
+            "signalbeam",
+            "dev"
+          ],
+          "path": [
+            "api",
+            "recruitment-leads"
+          ],
+          "query": [
+            {
+              "key": "role",
+              "value": "account-executive",
+              "description": "Whole-phrase title filter across all locations (account-executive, sales-development, customer-success, security-engineer, or senior-software-engineer). Defaults to account-executive."
+            },
+            {
+              "key": "maxDays",
+              "value": "37",
+              "description": "Include source dates 30 to maxDays days before asOf, inclusive (37 for a weekly check, or 90 for a broader list). Defaults to 37."
+            }
+          ]
+        },
+        "description": "Weekly staffing check for Account Executive listings dated 30 to 37 days ago that were still present at a recent public employer board check. Returns covered domains, original posting URLs, source publication dates, and board check timestamps. Also supports role slugs sales-development, customer-success, security-engineer, and senior-software-engineer, plus maxDays=90."
+      },
+      "response": []
     }
   ]
 }
