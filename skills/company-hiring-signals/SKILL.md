@@ -45,6 +45,15 @@ For a spreadsheet or private watchlist, keep the domains off the network. Choose
 
 Report the number covered out of the total. For a unique match with a valid `checkedAt` in the last 24 hours, report `openJobs`, `added7d`, `checkedAt` and `boardUrl`. These counts cover the whole board. `added7d` counts still-open jobs first observed after the initial scan in the last week. Include `baselineAt` if tracking began less than a week ago. Check the response has version 1, a valid `asOf` within the last 30 minutes and no duplicate matches. Leave counts blank when missing, stale, ambiguous or unverifiable. Preserve an explicit checked zero.
 
+## Track new role matches across visits
+
+For a private list, use [the saved check panel](https://hiring.signalbeam.dev/company-watchlist?source=skills#snapshot-panel). **Try a real comparison** uses a dated three-company example. Only Cohere gained a “partner solutions architect” match between the two checks on 15 December 2026. Live results may differ.
+
+1. Choose **Check hiring**, enter optional whole-word **Job title filters** and choose **Save this check for free**. Keep `watchlist-snapshot.json` on the user's device. It contains their domains, title phrases and counts. The counts include all open jobs matching the titles even with the seven-day export filter on.
+2. Next visit, choose **Open saved check**, then **Check for new matches**. Reading the file is local. Comparing downloads two public feeds without sending the list or contacting employers. Choose **Save latest check** for next time.
+3. Report only an earlier verified zero followed by a positive count on a newer complete check with the same title filters, `companySlug` and `baselineAt`. Missing counts remain unknown. Cite the two check times and current posting. Do not infer staffing levels, a hiring freeze or budget.
+4. A saved check is free. Preparing a job export for the matching domains only creates a draft. Named Apify watchlists track previously delivered jobs separately. Obtain explicit approval of the input and charges before starting any paid run.
+
 ## Export individual jobs on request
 
 The free CSV answers coverage questions. If the user asks for a bulk or repeat job export, the same watchlist can prepare optional Apify input. Review the domains, filters and maximum jobs with them before sharing any list with Apify. Get explicit approval for paid use and its budget. At $0.002 per delivered job, five results cost $0.01. Each run can charge again.

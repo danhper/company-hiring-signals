@@ -10,6 +10,24 @@ For Google Sheets, [import the public directory and look up domains in your own 
 
 To search one company by title with a read-only agent, connect `https://hiring.signalbeam.dev/mcp` over Streamable HTTP and call `get_company_hiring` with `{"domain":"linear.app","title":"engineer"}`. No account or payment is required. This lookup counts title substrings. The paid export below uses whole title words or phrases, so `engineer` can count fewer jobs.
 
+## Compare a saved check next week
+
+[Try a real comparison](https://hiring.signalbeam.dev/company-watchlist?source=github#snapshot-panel) checks current job boards against saved counts for the title “partner solutions architect”. These two checks on 15 December 2026 show how the filter works. Live results can change.
+
+| Employer | 03:20–03:21 UTC | 09:20–09:21 UTC | New match |
+| --- | ---: | ---: | --- |
+| Baseten | 1 | 1 | No |
+| Cohere | 0 | 1 | Yes |
+| ElevenLabs | 0 | 0 | No |
+
+1. Paste your domains and choose **Check hiring**. Under **Optional job export**, add one title phrase per line. Select **Save this check for free**. A saved check counts all matching open roles, even if the seven-day export filter is on.
+2. Keep `watchlist-snapshot.json` private. It holds your list, filters and counts. Next week, choose **Open saved check** and **Check for new matches**. Your browser downloads public data and compares it locally. Neither step sends your list or contacts employers.
+3. Review each current posting and both check times. Choose **Save latest check** to keep the new counts for your next comparison.
+
+Only a verified zero followed by a positive count on the same board with continuous tracking qualifies. A missing board stays unknown. A posting is evidence of an advertised role. It cannot establish headcount growth or budget.
+
+**Optional paid export.** Prepare a draft for up to 500 newly matching employers. Review the domains, job limits and charges before starting a run on Apify. Each delivered job costs $0.002. A saved check tracks counts. A named watchlist separately skips jobs already delivered.
+
 ## Optional paid export
 
 The Actor and the repeat script accept up to 500 bare domains in `companyDomains`. For an existing JSON list, edit [the sample](call-actor.json) and keep the `maxJobs` and `maxJobsPerCompany` fields. A 500-domain search with `maxJobs: 3` still costs at most $0.006 in job events. The Actor checks a public index and records coverage for each supplied company. Missing domains have unknown counts and incur no job events. Supplying a list to Apify shares it with Apify and the Actor, which downloads the same public feed for every list.

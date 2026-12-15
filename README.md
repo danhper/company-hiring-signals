@@ -33,6 +33,10 @@ For another title, use `sales-development`, `customer-success`, `security-engine
 
 [Compare up to 5,000 company domains](https://hiring.signalbeam.dev/company-watchlist?source=github) from a pasted list, CSV or TSV. Try the [sample spreadsheet](workflows/job-watchlist/sample-employers.csv). The browser downloads the public directory and checks your list locally. Download free counts and board links, including blank counts for unknown employers. You can also explore the 20 tracked companies with the most newly observed openings.
 
+[Try a real comparison](https://hiring.signalbeam.dev/company-watchlist?source=github#snapshot-panel) to see which employers now list a role they didn’t have at your last check. On 15 December 2026, only Cohere gained a “partner solutions architect” match among three AI companies. The live result may change.
+
+To repeat this with your list, choose **Check hiring**, enter job titles and select **Save this check for free**. Next time, choose **Open saved check** and **Check for new matches**. Keep the file private. [See how to compare counts and export only new matches](workflows/job-watchlist/#compare-a-saved-check-next-week).
+
 To get at most one job per employer in 14 UTC dates, [use a named watchlist on Apify](workflows/job-watchlist/#use-the-same-input-on-apify). Keep the name and the employer filter enabled across runs.
 
 For a [repeat export with local job ID history](workflows/job-watchlist/#repeat-from-the-terminal), leave the watchlist name empty. Save `job-search.json` in the toolkit directory. The preview runs offline.
