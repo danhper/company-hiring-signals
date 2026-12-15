@@ -73,7 +73,7 @@ node check-hiring.mjs stripe.com linear.app --title 'product manager' --csv > ro
 node check-hiring.mjs linear.app --json
 ```
 
-Free lookup limits: up to 10 public domains per run, up to 3 example links per domain, and selected Greenhouse, Lever, and Ashby boards only. For larger lists (up to 5,000 domains) or the optional paid job-by-domain search with careers-page fallback, see [Check a spreadsheet of company domains](#check-a-spreadsheet-of-company-domains) and [Optional company research workflow](#optional-company-research-workflow). The CLI never starts a paid run.
+Free lookup limits: up to 10 public domains per run, up to 3 example links per domain, and selected Greenhouse, Lever, and Ashby boards only. For larger lists (up to 5,000 domains) or the optional paid hiring counts by domain, see [Check a spreadsheet of company domains](#check-a-spreadsheet-of-company-domains) and [Optional company research workflow](#optional-company-research-workflow). The CLI never starts a paid run.
 
 Include only public employer domains and search phrases you are comfortable sending to `hiring.signalbeam.dev`. Keep private lists and identifiers out of public lookups. The optional `source` field is a fixed channel label. The client sends `github`.
 
@@ -135,7 +135,9 @@ Try asking “Which titles at linear.app mention design? Give the checked time, 
 
 ## Optional company research workflow
 
-For company profiles with website technologies, mail DNS and hiring evidence, see the [n8n workflow and Clay instructions](workflows/company-research/). The included sample and tests work offline. SignalBeam publishes the optional [paid Apify Actor](https://apify.com/danhper/domain-lead-intelligence/examples/hiring-by-domain). **The workflow defaults to $0.003 per profile with a verified job count.** It can follow the employer’s own careers link when the free index has no current board. Verified zero counts are billed. Unknown counts are free with `requireHiringEvidence` enabled. General website research can charge outside hiring coverage. Review the estimate before running it. The free lookup, agent skill and command-line client never start a paid run.
+The [n8n workflow and Clay instructions](workflows/company-research/) include offline samples and tests. The n8n starter uses SignalBeam’s [paid Apify Actor](https://apify.com/danhper/domain-lead-intelligence/examples/hiring-by-domain) to count matching titles without visiting employer websites. **Indexed counts cost $0.003 per verified domain, including zero matches.** Unknown counts are free in this mode. Preview the estimate before running it.
+
+Optional website profiles require permission and can include technologies and mail DNS. A usable profile can incur charges outside hiring coverage unless `requireHiringEvidence` is enabled. The free lookup, agent skill and command-line client never start a paid run.
 
 ## Verify the examples offline
 
