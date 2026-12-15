@@ -1,6 +1,6 @@
 # Try the SignalBeam Hiring API in Postman
 
-Import [signalbeam-hiring-api.postman_collection.json](signalbeam-hiring-api.postman_collection.json) into Postman for a free, read-only walkthrough of `https://hiring.signalbeam.dev`. No API key, account, scripts, or payment is required. You can also [try the equivalent queries in your browser](https://hiring.signalbeam.dev/docs).
+Import [signalbeam-hiring-api.postman_collection.json](signalbeam-hiring-api.postman_collection.json) into Postman for a free, read-only walkthrough of `https://hiring.signalbeam.dev`. No API key, account, scripts, or payment is required. You can also [try the equivalent queries in your browser](https://hiring.signalbeam.dev/docs) or [run a manual check in n8n Cloud](n8n-cloud.md).
 
 ## Quick start
 

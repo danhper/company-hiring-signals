@@ -128,8 +128,9 @@ test("all request URLs match documented hiring API routes and literal examples",
   }
 });
 
-test("documentation links the collection, all requests, and voluntary Apify examples", () => {
+test("documentation links the collection, all requests, n8n Cloud guide, and voluntary Apify examples", () => {
   assert.ok(guide.includes("signalbeam-hiring-api.postman_collection.json"));
+  assert.ok(guide.includes("n8n-cloud.md"));
   assert.ok(guide.includes("https://raw.githubusercontent.com/danhper/company-hiring-signals/main/workflows/hiring-api/signalbeam-hiring-api.postman_collection.json"));
   assert.ok(guide.includes("https://hiring.signalbeam.dev/docs"));
   assert.doesNotMatch(guide, /<\s*30\s*(?:s|sec|seconds)/i);
