@@ -6,25 +6,26 @@ const collection = JSON.parse(
   readFileSync(new URL("signalbeam-hiring-api.postman_collection.json", import.meta.url), "utf8"),
 );
 const guide = readFileSync(new URL("README.md", import.meta.url), "utf8");
+const sdrGuide = readFileSync(new URL("../sdr-hiring/README.md", import.meta.url), "utf8");
 const toolkitReadme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
 
+const DOMAIN_PATTERN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const ALLOWED_ROUTES = new Map([
-  ["/api/company", new Set(["domain", "title"])],
-  ["/api/jobs", new Set(["q", "company", "newWithinDays", "provider", "remoteOnly", "remoteScope", "seniority", "minSalaryUsd", "limit"])],
-  ["/api/signals", new Set(["q", "tech", "department", "minOpenJobs", "remoteOnly", "limit"])],
-  ["/sdr-hiring.csv", new Set()],
-  ["/api/recruitment-leads", new Set(["role", "maxDays"])],
+  ["/api/links", new Set(["domain"])],
+  ["/links.json", new Set()],
+  ["/api/health", new Set()],
+  ["/openapi.json", new Set()],
 ]);
-
-const DEPARTMENTS = new Set(["ai_ml", "engineering", "sales_gtm", "security", "data"]);
-const RECRUITING_ROLES = new Set([
-  "account-executive",
-  "sales-development",
-  "customer-success",
-  "security-engineer",
-  "senior-software-engineer",
-]);
-const RECRUITING_MAX_DAYS = new Set([37, 90]);
+const PAUSED_ROUTES = [
+  "/api/company",
+  "/api/jobs",
+  "/api/signals",
+  "/api/coverage",
+  "/api/recruitment-leads",
+  "/sdr-hiring.csv",
+  "/jobs.csv",
+  "/recruitment-leads.csv",
+];
 
 function collectKeys(value, out = new Set()) {
   if (Array.isArray(value)) {
@@ -46,9 +47,7 @@ function buildUrlFromParts(url) {
     assert.equal(typeof part, "string");
     assert.ok(part.length > 0 && !/[{}]/.test(part), `Unexpected template or empty URL part: ${part}`);
   }
-  const host = url.host.join(".");
-  const path = url.path.join("/");
-  const base = `${url.protocol}://${host}/${path}`;
+  const base = `${url.protocol}://${url.host.join(".")}/${url.path.join("/")}`;
   if (!url.query || url.query.length === 0) return base;
   assert.ok(Array.isArray(url.query));
   const qs = url.query.map((q) => {
@@ -61,24 +60,64 @@ function buildUrlFromParts(url) {
   return `${base}?${qs}`;
 }
 
-test("collection matches Postman v2.1.0 structure and has a clear first call", () => {
+function validatePublicDirectoryRequest(rawUrl) {
+  const parsed = new URL(rawUrl);
+  if (parsed.protocol !== "https:" || parsed.hostname !== "hiring.signalbeam.dev" || parsed.username || parsed.password) {
+    return false;
+  }
+  const allowedParams = ALLOWED_ROUTES.get(parsed.pathname);
+  if (!allowedParams) return false;
+  const keys = [...parsed.searchParams.keys()];
+  if (keys.some((k) => !allowedParams.has(k))) return false;
+  if (parsed.pathname === "/api/links") {
+    const domains = parsed.searchParams.getAll("domain");
+    if (domains.length < 1 || domains.length > 20) return false;
+    for (const raw of domains) {
+      const clean = raw.trim().toLowerCase().replace(/^www\./, "");
+      if (!raw || raw.length > 253 || !DOMAIN_PATTERN.test(clean)) return false;
+    }
+  } else if (keys.length > 0) {
+    return false;
+  }
+  return true;
+}
+
+test("collection matches Postman v2.1.0 structure and uses /api/links as its first call", () => {
   assert.equal(collection.info.schema, "https://schema.getpostman.com/json/collection/v2.1.0/collection.json");
   assert.match(collection.info._postman_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.ok(collection.info.name.length > 0);
-  assert.match(collection.info.description, /apify\.com\/danhper\/ats-remote-jobs-engine\/examples\//);
-  assert.ok(Array.isArray(collection.item) && collection.item.length === 6);
+  assert.match(collection.info.description, /hiringCountsAvailable: false/);
+  assert.match(collection.info.description, /\/links\.json/);
+  assert.equal(collection.item.length, 4);
 
   const first = collection.item[0];
   assert.match(first.name, /First Call/i);
-  assert.equal(new URL(first.request.url.raw).pathname, "/api/company");
-  assert.ok(Array.isArray(first.response) && first.response.length === 1);
+  assert.equal(new URL(first.request.url.raw).pathname, "/api/links");
+  assert.equal(first.response.length, 1);
+
+  const requestedDomains = new URL(first.request.url.raw).searchParams.getAll("domain");
   const sampleBody = JSON.parse(first.response[0].body);
-  assert.equal(sampleBody.domain, "linear.app");
-  assert.equal(sampleBody.status, "matched");
-  assert.ok(Array.isArray(sampleBody.examples) && sampleBody.examples.length >= 1);
+  assert.equal(sampleBody.hiringCountsAvailable, false);
+  assert.match(sampleBody.reviewDate, /^\d{4}-\d{2}-\d{2}$/);
+  assert.deepEqual(sampleBody.results.map((r) => r.domain), requestedDomains);
+
+  const matched = sampleBody.results.filter((r) => r.status === "matched");
+  const unknown = sampleBody.results.filter((r) => r.status === "unknown");
+  assert.ok(matched.length >= 1 && unknown.length >= 1);
+  for (const row of matched) {
+    assert.equal(new URL(row.boardUrl).protocol, "https:");
+    assert.ok(row.name && row.provider);
+    assert.equal("openJobs" in row, false);
+    assert.equal("matchingJobs" in row, false);
+  }
+  for (const row of unknown) {
+    assert.equal(row.name, null);
+    assert.equal(row.boardUrl, null);
+    assert.equal(row.provider, null);
+  }
 });
 
-test("collection has no auth, scripts, variables, non-GET methods, or unsafe headers/domains", () => {
+test("collection has no auth, scripts, variables, non-GET methods, credentials, or paused endpoints", () => {
   const keys = collectKeys(collection);
   for (const forbidden of ["auth", "event", "script", "variable", "prerequest", "exec"]) {
     assert.ok(!keys.has(forbidden), `Forbidden key found: ${forbidden}`);
@@ -86,94 +125,69 @@ test("collection has no auth, scripts, variables, non-GET methods, or unsafe hea
 
   const rawText = JSON.stringify(collection);
   assert.doesNotMatch(rawText, /Bearer |apify_api_|x-api-key|authorization|[?&](?:token|key|secret|password|auth)=/i);
+  for (const paused of PAUSED_ROUTES) {
+    assert.equal(rawText.includes(paused), false, `Collection must not call paused route: ${paused}`);
+  }
 
   for (const item of collection.item) {
     assert.equal(item.request.method, "GET");
-    assert.ok(!("body" in item.request), "GET request must not include a body");
-    for (const header of item.request.header) {
-      assert.equal(header.key, "Accept");
-      assert.ok(header.value === "application/json" || header.value === "text/csv");
-    }
+    assert.equal("body" in item.request, false);
+    assert.deepEqual(
+      item.request.header.map((h) => [h.key, h.value]),
+      [["Accept", "application/json"]],
+    );
+    assert.equal(item.request.url.raw, buildUrlFromParts(item.request.url));
+    assert.equal(validatePublicDirectoryRequest(item.request.url.raw), true, `Invalid collection URL: ${item.request.url.raw}`);
+
     for (const example of item.response ?? []) {
       assert.equal(example.originalRequest.method, "GET");
       assert.equal(example.originalRequest.url.raw, buildUrlFromParts(example.originalRequest.url));
+      assert.equal(validatePublicDirectoryRequest(example.originalRequest.url.raw), true);
     }
   }
 });
 
-test("all request URLs match documented hiring API routes and literal examples", () => {
-  for (const item of collection.item) {
-    const urlObj = item.request.url;
-    assert.equal(urlObj.raw, buildUrlFromParts(urlObj));
-
-    const parsed = new URL(urlObj.raw);
-    assert.equal(parsed.protocol, "https:");
-    assert.equal(parsed.hostname, "hiring.signalbeam.dev");
-    assert.equal(parsed.username, "");
-    assert.equal(parsed.password, "");
-
-    const allowedParams = ALLOWED_ROUTES.get(parsed.pathname);
-    assert.ok(allowedParams, `Unexpected route: ${parsed.pathname}`);
-
-    for (const [key, value] of parsed.searchParams.entries()) {
-      assert.ok(allowedParams.has(key), `Unexpected param ${key} on ${parsed.pathname}`);
-      assert.ok(value.length > 0 && !/[{}]/.test(value), `Param ${key} must be a literal non-template value`);
-      if (key === "limit") {
-        const n = Number(value);
-        assert.ok(Number.isInteger(n) && n >= 1 && n <= 100);
-      }
-      if (key === "minSalaryUsd") {
-        const n = Number(value);
-        assert.ok(Number.isInteger(n) && n >= 1 && n <= 2500000);
-      }
-      if (key === "newWithinDays") {
-        const n = Number(value);
-        assert.ok(Number.isInteger(n) && n >= 1 && n <= 90);
-      }
-      if (key === "department") {
-        assert.ok(DEPARTMENTS.has(value));
-      }
-      if (key === "role") {
-        assert.ok(RECRUITING_ROLES.has(value));
-      }
-      if (key === "maxDays") {
-        const n = Number(value);
-        assert.ok(Number.isInteger(n) && RECRUITING_MAX_DAYS.has(n));
-      }
-    }
+test("route validator rejects malformed, oversized, non-HTTPS, extra-param, and paused requests", () => {
+  const twentyOne = Array.from({length: 21}, (_, i) => `domain=d${i}.com`).join("&");
+  const rejectedUrls = [
+    "http://hiring.signalbeam.dev/api/links?domain=stripe.com",
+    "https://evil.example/api/links?domain=stripe.com",
+    "https://user:pass@hiring.signalbeam.dev/api/links?domain=stripe.com",
+    "https://hiring.signalbeam.dev/api/links",
+    "https://hiring.signalbeam.dev/api/links?domain=stripe.com&source=github",
+    "https://hiring.signalbeam.dev/api/links?domain=stripe.com&title=engineer",
+    "https://hiring.signalbeam.dev/api/links?domain=https://stripe.com/jobs",
+    "https://hiring.signalbeam.dev/api/links?domain=jobs@stripe.com",
+    `https://hiring.signalbeam.dev/api/links?${twentyOne}`,
+    "https://hiring.signalbeam.dev/links.json?domain=stripe.com",
+    "https://hiring.signalbeam.dev/api/company?domain=linear.app",
+    "https://hiring.signalbeam.dev/api/jobs?q=engineer",
+    "https://hiring.signalbeam.dev/sdr-hiring.csv",
+  ];
+  for (const bad of rejectedUrls) {
+    assert.equal(validatePublicDirectoryRequest(bad), false, `Expected URL to be rejected: ${bad}`);
   }
-
-  const sixth = collection.item[5];
-  assert.equal(sixth.request.url.raw, "https://hiring.signalbeam.dev/api/recruitment-leads?role=account-executive&maxDays=37");
-  assert.deepEqual(
-    sixth.request.header.map((h) => [h.key, h.value]),
-    [["Accept", "application/json"]],
-  );
 });
 
-test("documentation links the collection, all requests, n8n Cloud guide, and voluntary Apify examples", () => {
+test("workflow and toolkit guides document all live requests, privacy rules, and paused index compatibility", () => {
   assert.ok(guide.includes("signalbeam-hiring-api.postman_collection.json"));
   assert.ok(guide.includes("n8n-cloud.md"));
   assert.ok(guide.includes("https://raw.githubusercontent.com/danhper/company-hiring-signals/main/workflows/hiring-api/signalbeam-hiring-api.postman_collection.json"));
-  assert.ok(guide.includes("https://hiring.signalbeam.dev/docs"));
-  assert.doesNotMatch(guide, /<\s*30\s*(?:s|sec|seconds)/i);
   for (const item of collection.item) {
-    assert.ok(guide.includes(item.name), `README missing request: ${item.name}`);
+    assert.ok(guide.includes(item.name), `workflows/hiring-api/README.md missing request: ${item.name}`);
   }
-  assert.ok(guide.includes("https://apify.com/danhper/ats-remote-jobs-engine/examples/jobs-by-company-domain"));
-  assert.ok(guide.includes("https://apify.com/danhper/ats-remote-jobs-engine/examples/companies-hiring-sdrs"));
-  assert.ok(toolkitReadme.includes("workflows/hiring-api/"));
-  assert.ok(toolkitReadme.includes("workflows/*/*.test.mjs"));
+  assert.ok(guide.includes("index_paused"));
+  assert.ok(sdrGuide.includes("index_paused"));
+  assert.ok(sdrGuide.includes("signalbeam-sdr-hiring-lookup.xlsx"));
+  assert.ok(sdrGuide.includes("check-hiring.mjs --links"));
 
-  for (const doc of [guide, toolkitReadme]) {
-    assert.ok(doc.includes("https://hiring.signalbeam.dev/recruitment-leads?source=github"));
-    assert.ok(doc.includes("https://hiring.signalbeam.dev/recruitment-leads.csv?source=github"));
-    assert.ok(doc.includes("/api/recruitment-leads?role=account-executive&maxDays=37"));
-    assert.ok(doc.includes("maxDays=90"));
-    for (const role of RECRUITING_ROLES) {
-      assert.ok(doc.includes(role), `Doc missing role slug: ${role}`);
-    }
-    assert.doesNotMatch(doc, /\/api\/recruitment-leads[^)\s]*source=/);
+  assert.ok(toolkitReadme.includes("workflows/hiring-api/"));
+  assert.ok(toolkitReadme.includes("workflows/company-research/"));
+  assert.ok(toolkitReadme.includes("skills/company-hiring-signals/SKILL.md"));
+  assert.ok(toolkitReadme.includes("workflows/sdr-hiring/README.md"));
+
+  for (const doc of [guide, sdrGuide, toolkitReadme]) {
+    const emails = doc.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi) ?? [];
+    assert.deepEqual([...new Set(emails)], ["contact@signalbeam.dev"]);
   }
-  assert.ok(toolkitReadme.includes("https://hiring.signalbeam.dev/api/recruitment-leads?role=account-executive&maxDays=37"));
 });

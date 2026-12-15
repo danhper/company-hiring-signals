@@ -1,16 +1,13 @@
 {
   "name": "company-hiring-signals",
-  "version": "1.0.0",
-  "description": "Check employer coverage, count open roles by title, and find original job postings with SignalBeam.",
+  "version": "3.0.0",
+  "description": "Match employer domains to public careers page links with SignalBeam. Shared job counts and listings are paused.",
   "mcpServers": {
     "signalbeam-hiring": {
       "type": "http",
-      "url": "https://hiring.signalbeam.dev/mcp?source=gemini",
+      "url": "https://hiring.signalbeam.dev/mcp",
       "includeTools": [
-        "list_employers",
-        "get_company_hiring",
-        "search_ats_jobs",
-        "search_hiring_signals"
+        "find_careers_pages"
       ]
     }
   }

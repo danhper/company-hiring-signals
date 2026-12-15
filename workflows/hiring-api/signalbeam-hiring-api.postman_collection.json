@@ -1,13 +1,13 @@
 {
   "info": {
     "_postman_id": "c8e2f6b4-7d3a-4b1e-9c2a-8f4d5e6a1b01",
-    "name": "SignalBeam Hiring API (Free Read-Only)",
-    "description": "Free, read-only hiring signals and open role lookup across covered Greenhouse, Ashby, and Lever boards at https://hiring.signalbeam.dev. No API key, account, or payment required.\n\n### Quick start\n1. Open **1. Check Company Hiring (First Call)** and click **Send** to inspect Linear's open engineering roles, 7-day additions, and up to three original posting links.\n2. Edit the `domain` or `title` query parameter with any public employer domain (such as `stripe.com`) to run your own account check.\n\n### Optional capped batch exports\nNeed a larger batch export with per-company caps and exclusion history? Review our public Apify examples (an Apify account is required, so check pricing and set a spending cap before running).\n- Jobs by company domain — https://apify.com/danhper/ats-remote-jobs-engine/examples/jobs-by-company-domain\n- Companies hiring SDRs — https://apify.com/danhper/ats-remote-jobs-engine/examples/companies-hiring-sdrs\n\nFor checking up to 5,000 domains locally in your browser for free, use https://hiring.signalbeam.dev/company-watchlist.",
+    "name": "SignalBeam Hiring Directory API (Free Read-Only)",
+    "description": "Free, read-only lookup of public employer careers links by exact company domain at https://hiring.signalbeam.dev. No API key, account, or payment is required.\n\nShared job listings, opening counts, and index exports are paused for source permissions review (`hiringCountsAvailable: false`). A matched directory link locates an employer's careers page and never establishes open vacancies.\n\n### Privacy\n- `GET /api/links` sends 1 to 20 queried domains to `https://hiring.signalbeam.dev`.\n- For private spreadsheets or lists of up to 500 domains, fetch `GET /links.json` once and match locally (with `node check-hiring.mjs --links` or in your browser at https://hiring.signalbeam.dev/) so your list is never transmitted.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
     {
-      "name": "1. Check Company Hiring (First Call)",
+      "name": "1. Match Public Domains to Careers Links (First Call)",
       "request": {
         "method": "GET",
         "header": [
@@ -18,7 +18,7 @@
           }
         ],
         "url": {
-          "raw": "https://hiring.signalbeam.dev/api/company?domain=linear.app&title=engineer",
+          "raw": "https://hiring.signalbeam.dev/api/links?domain=stripe.com&domain=linear.app&domain=example.org",
           "protocol": "https",
           "host": [
             "hiring",
@@ -27,26 +27,31 @@
           ],
           "path": [
             "api",
-            "company"
+            "links"
           ],
           "query": [
             {
               "key": "domain",
-              "value": "linear.app",
-              "description": "Public employer domain without scheme or path (e.g. linear.app, stripe.com)."
+              "value": "stripe.com",
+              "description": "Bare public employer domain without scheme, path, query string, or email address."
             },
             {
-              "key": "title",
-              "value": "engineer",
-              "description": "Optional literal title substring (ASCII case-insensitive). Omit to count all open roles."
+              "key": "domain",
+              "value": "linear.app",
+              "description": "Repeat the domain parameter for up to 20 public domains in one GET request."
+            },
+            {
+              "key": "domain",
+              "value": "example.org",
+              "description": "Unlisted domains return status: unknown with null link fields."
             }
           ]
         },
-        "description": "Run an account research check on a covered employer. Returns total open roles, matching title count (`matchingJobs`), 7-day additions (`added7d` and `matchingAdded7d`), board check timestamps, and up to three original posting URLs."
+        "description": "Match 1 to 20 bare public employer domains to reviewed careers links in input order. Supply only `domain` parameters; other query parameters return HTTP 400. `hiringCountsAvailable` is always `false`."
       },
       "response": [
         {
-          "name": "Matched company example (linear.app)",
+          "name": "Matched and unknown domains example",
           "originalRequest": {
             "method": "GET",
             "header": [
@@ -57,7 +62,7 @@
               }
             ],
             "url": {
-              "raw": "https://hiring.signalbeam.dev/api/company?domain=linear.app&title=engineer",
+              "raw": "https://hiring.signalbeam.dev/api/links?domain=stripe.com&domain=linear.app&domain=example.org",
               "protocol": "https",
               "host": [
                 "hiring",
@@ -66,16 +71,20 @@
               ],
               "path": [
                 "api",
-                "company"
+                "links"
               ],
               "query": [
+                {
+                  "key": "domain",
+                  "value": "stripe.com"
+                },
                 {
                   "key": "domain",
                   "value": "linear.app"
                 },
                 {
-                  "key": "title",
-                  "value": "engineer"
+                  "key": "domain",
+                  "value": "example.org"
                 }
               ]
             }
@@ -90,12 +99,12 @@
             }
           ],
           "cookie": [],
-          "body": "{\n  \"domain\": \"linear.app\",\n  \"title\": \"engineer\",\n  \"status\": \"matched\",\n  \"employer\": \"Linear\",\n  \"provider\": \"ashby\",\n  \"boardUrl\": \"https://jobs.ashbyhq.com/linear\",\n  \"checkedAt\": \"2026-12-14T21:40:29.499Z\",\n  \"baselineAt\": \"2026-12-14T15:49:45.604Z\",\n  \"observedSince\": \"2026-12-14T15:49:45.604Z\",\n  \"openJobs\": 31,\n  \"matchingJobs\": 7,\n  \"added7d\": 1,\n  \"matchingAdded7d\": 0,\n  \"examples\": [\n    {\n      \"title\": \"Solutions Engineer, APAC\",\n      \"location\": \"Singapore\",\n      \"url\": \"https://jobs.ashbyhq.com/linear/d8890a6d-ce76-4c3d-aacc-34c1ed150d91\",\n      \"publishedAt\": \"2026-10-21T00:50:15.661Z\",\n      \"firstSeenAt\": \"2026-12-14T15:49:45.604Z\",\n      \"baseline\": true\n    }\n  ]\n}"
+          "body": "{\n  \"results\": [\n    {\n      \"domain\": \"stripe.com\",\n      \"status\": \"matched\",\n      \"name\": \"Stripe\",\n      \"boardUrl\": \"https://job-boards.greenhouse.io/stripe\",\n      \"provider\": \"greenhouse\"\n    },\n    {\n      \"domain\": \"linear.app\",\n      \"status\": \"matched\",\n      \"name\": \"Linear\",\n      \"boardUrl\": \"https://jobs.ashbyhq.com/linear\",\n      \"provider\": \"ashby\"\n    },\n    {\n      \"domain\": \"example.org\",\n      \"status\": \"unknown\",\n      \"name\": null,\n      \"boardUrl\": null,\n      \"provider\": null\n    }\n  ],\n  \"reviewDate\": \"2026-12-15\",\n  \"hiringCountsAvailable\": false\n}"
         }
       ]
     },
     {
-      "name": "2. Search Matching Roles & Salary",
+      "name": "2. Download Static Careers Directory (Local Matching)",
       "request": {
         "method": "GET",
         "header": [
@@ -106,7 +115,7 @@
           }
         ],
         "url": {
-          "raw": "https://hiring.signalbeam.dev/api/jobs?q=engineer&remoteOnly=true&minSalaryUsd=150000&limit=5",
+          "raw": "https://hiring.signalbeam.dev/links.json",
           "protocol": "https",
           "host": [
             "hiring",
@@ -114,38 +123,15 @@
             "dev"
           ],
           "path": [
-            "api",
-            "jobs"
-          ],
-          "query": [
-            {
-              "key": "q",
-              "value": "engineer",
-              "description": "Match all of the first six words across title, employer, department, location, and detected skills."
-            },
-            {
-              "key": "remoteOnly",
-              "value": "true",
-              "description": "Use true for likely remote roles, including those with unclear geographical restrictions."
-            },
-            {
-              "key": "minSalaryUsd",
-              "value": "150000",
-              "description": "Minimum estimated annual salary floor in USD. Excludes jobs without a lower bound."
-            },
-            {
-              "key": "limit",
-              "value": "5",
-              "description": "Rows to return, from 1 to 100. Defaults to 50."
-            }
+            "links.json"
           ]
         },
-        "description": "Find open remote roles matching a keyword with an estimated annual USD salary floor (`minSalaryUsd`) on boards checked in the last 24 hours. Excludes jobs without a lower salary bound."
+        "description": "Download the full static directory once with no query parameters. Use `employers[]` to match private lists of up to 500 bare domains locally without disclosing your list."
       },
       "response": []
     },
     {
-      "name": "3. Find Newly Observed Hiring Changes (7d)",
+      "name": "3. Check Directory & Paused Index Status",
       "request": {
         "method": "GET",
         "header": [
@@ -156,7 +142,7 @@
           }
         ],
         "url": {
-          "raw": "https://hiring.signalbeam.dev/api/jobs?newWithinDays=7&remoteOnly=true&limit=5",
+          "raw": "https://hiring.signalbeam.dev/api/health",
           "protocol": "https",
           "host": [
             "hiring",
@@ -165,32 +151,15 @@
           ],
           "path": [
             "api",
-            "jobs"
-          ],
-          "query": [
-            {
-              "key": "newWithinDays",
-              "value": "7",
-              "description": "Only still-open roles first observed after a baseline check in the last 1-90 days (rolling window)."
-            },
-            {
-              "key": "remoteOnly",
-              "value": "true",
-              "description": "Use true for likely remote roles, including those with unclear geographical restrictions."
-            },
-            {
-              "key": "limit",
-              "value": "5",
-              "description": "Rows to return, from 1 to 100. Defaults to 50."
-            }
+            "health"
           ]
         },
-        "description": "Track recent hiring changes across boards checked in the last 24 hours. Returns still-open remote roles first observed after an employer's initial scan within the last 7 days. Use each posting's `id` to deduplicate across checks."
+        "description": "Check directory availability, domain count, `reviewDate`, and shared-index pause status (`sharedIndex: \"paused\"`, `hiringCountsAvailable: false`)."
       },
       "response": []
     },
     {
-      "name": "4. Research Accounts by Tech & Department",
+      "name": "4. Fetch OpenAPI 3.1 Specification",
       "request": {
         "method": "GET",
         "header": [
@@ -201,7 +170,7 @@
           }
         ],
         "url": {
-          "raw": "https://hiring.signalbeam.dev/api/signals?tech=snowflake&department=data&limit=5",
+          "raw": "https://hiring.signalbeam.dev/openapi.json",
           "protocol": "https",
           "host": [
             "hiring",
@@ -209,95 +178,10 @@
             "dev"
           ],
           "path": [
-            "api",
-            "signals"
-          ],
-          "query": [
-            {
-              "key": "tech",
-              "value": "snowflake",
-              "description": "Match all listed technology tags across the board (up to 8, comma-separated, e.g. snowflake,kubernetes)."
-            },
-            {
-              "key": "department",
-              "value": "data",
-              "description": "Require at least one matching role and rank by that department's count (ai_ml, engineering, sales_gtm, security, or data)."
-            },
-            {
-              "key": "limit",
-              "value": "5",
-              "description": "Number of boards to return, from 1 to 100. Defaults to 50."
-            }
+            "openapi.json"
           ]
         },
-        "description": "Account research by tech stack and hiring department on boards checked in the last 24 hours. Returns matching employers with open job counts by department, median estimated annual salary (`salaryMedianUsd`), and detected tech signals. Note that `tech` and `department` can match different jobs on the same board."
-      },
-      "response": []
-    },
-    {
-      "name": "5. Download SDR Hiring CSV",
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Accept",
-            "value": "text/csv",
-            "type": "text"
-          }
-        ],
-        "url": {
-          "raw": "https://hiring.signalbeam.dev/sdr-hiring.csv",
-          "protocol": "https",
-          "host": [
-            "hiring",
-            "signalbeam",
-            "dev"
-          ],
-          "path": [
-            "sdr-hiring.csv"
-          ]
-        },
-        "description": "Download the public SDR hiring CSV for all covered employers, including SDR opening counts (`sdrJobs`), 7-day SDR additions (`added7d`), total `openJobs`, check timestamps, and an example posting URL per hiring company."
-      },
-      "response": []
-    },
-    {
-      "name": "6. Find Account Executive Postings (30-37d)",
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Accept",
-            "value": "application/json",
-            "type": "text"
-          }
-        ],
-        "url": {
-          "raw": "https://hiring.signalbeam.dev/api/recruitment-leads?role=account-executive&maxDays=37",
-          "protocol": "https",
-          "host": [
-            "hiring",
-            "signalbeam",
-            "dev"
-          ],
-          "path": [
-            "api",
-            "recruitment-leads"
-          ],
-          "query": [
-            {
-              "key": "role",
-              "value": "account-executive",
-              "description": "Whole-phrase title filter across all locations (account-executive, sales-development, customer-success, security-engineer, or senior-software-engineer). Defaults to account-executive."
-            },
-            {
-              "key": "maxDays",
-              "value": "37",
-              "description": "Include source dates 30 to maxDays days before asOf, inclusive (37 for a weekly check, or 90 for a broader list). Defaults to 37."
-            }
-          ]
-        },
-        "description": "Weekly staffing check for Account Executive listings dated 30 to 37 days ago that were still present at a recent public employer board check. Returns covered domains, original posting URLs, source publication dates, and board check timestamps. Also supports role slugs sales-development, customer-success, security-engineer, and senior-software-engineer, plus maxDays=90."
+        "description": "Retrieve the OpenAPI 3.1 schema for `/api/links` and `/api/health`."
       },
       "response": []
     }

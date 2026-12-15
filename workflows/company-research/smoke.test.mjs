@@ -13,15 +13,7 @@ const samples = read('sample-profiles.json');
 const node = name => workflow.nodes.find(n => n.name === name);
 const http = node('Research companies').parameters;
 const input = JSON.parse(node('Company input').parameters.jsonOutput);
-const batch = { domains: samples.map(r => r.domain), hiringTitleKeywords: ['engineer'], companyResearch: true };
-const profileExample = { companyUrl: 'https://web-scraping.dev', companyResearch: true, requireHiringEvidence: false };
-// Reuse only indexed hiring evidence from the dated profiles. Simulate the
-// current-count view's snapshot URL and absent website and DNS fields.
-const snapshot = 'https://hiring.signalbeam.dev/data/companies.json';
-const indexed = samples.filter(r => r.hiringStatus === 'matched').map(r => ({
-  ...r, sourceUrl: snapshot, companyNameSource: 'hiring index',
-  techNames: null, mailProvider: null, dmarcStatus: null, careersUrl: null,
-}));
+const batch = {domains:samples.map(r => r.domain),companyResearch:true};
 const evaluate = (program, context) => structuredClone(runInNewContext(program, context, {
   timeout: 800, contextCodeGeneration: { strings: false, wasm: false },
 }));
@@ -92,228 +84,57 @@ test('manual, inactive, one fixed paid endpoint, Header Auth only, no credential
   assert.ok(http.options.timeout > 180000);
 });
 
-test('the default previews two indexed engineer counts and no website profile or careers fallback', () => {
-  assert.deepEqual(input, {
-    domains: ['stripe.com', 'linear.app'], hiringOnly: true, hiringIndexOnly: true, hiringTitleKeywords: ['engineer'],
-  });
-  const { plan, query, body } = prepare(input);
-  assert.equal(plan.estimatedMaxUsd, '0.006');
-  assert.match(plan.billingRule, /No employer website requests/);
-  assert.deepEqual(query, { view: 'companyResearch', format: 'json', timeout: '180', maxTotalChargeUsd: '0.01' });
-  assert.deepEqual(body, input);
-  const rows = report(input, [...indexed].reverse());
-  assert.deepEqual(rows.map(r => [r.domain, r.review, r.matchingJobs, r.openJobs, r.matchingAdded7d]),
-    [['stripe.com', 'matches', 166, 731, 0], ['linear.app', 'matches', 7, 31, 0]]);
-  for (const [i, row] of rows.entries()) {
-    assert.equal(row.sourceUrl, snapshot);
-    assert.equal(row.jobUrl1, indexed[i].jobUrl1);
-    assert.equal(row.jobFirstSeenAt1, indexed[i].jobFirstSeenAt1);
-    assert.equal(row.hiringCheckedAt, indexed[i].hiringCheckedAt);
-    assert.equal(row.hiringVerification, 'index');
-    assert.equal(row.hiringLinkSourceUrl, null);
-    assert.equal(row.techNames, null);
-    assert.equal(row.mailProvider, null);
+
+test('manual preview uses website profiles only with bounded spend and no index flags',()=>{
+  const {plan,query,body}=prepare(input);
+  assert.deepEqual(body,{domains:['signalbeam.dev'],companyResearch:true,requireHiringEvidence:false});
+  assert.equal(plan.estimatedMaxUsd,'0.003');
+  assert.equal(query.maxTotalChargeUsd,'0.01');
+  assert.equal(query.view,'companyResearch');
+  assert.equal(query.format,'json');
+  assert.equal(query.timeout,'180');
+  assert.deepEqual(prepare({companyUrl:'https://www.SignalBeam.Dev/somepage',companyResearch:true}).body,body);
+  for(let n=1;n<=10;n++) {
+    const domains=Array.from({length:n},(_,i)=>'sample'+i+'.com');
+    const p=prepare({domains,companyResearch:true});
+    assert.equal(p.plan.estimatedMaxUsd,(n*0.003).toFixed(3));
+    assert.equal(p.query.maxTotalChargeUsd,(Math.ceil(n*3/10)/100).toFixed(2));
+    assert.equal(p.body.domains.length,n);
   }
+  const dedup=prepare({...input,domains:['stripe.com','https://www.Stripe.com/a','apify.com']});
+  assert.deepEqual(dedup.body.domains,['stripe.com','apify.com']);
+  assert.equal(dedup.plan.estimatedMaxUsd,'0.006');
 });
 
-test('README and canvas JSON examples run through the same preview, with a test site for website profiles', () => {
-  const snippets = markdown => Array.from(markdown.matchAll(/```json\n([\s\S]*?)\n```/g), match => JSON.parse(match[1]));
-  const docs = snippets(source('README.md'));
-  const notes = workflow.nodes.flatMap(n => snippets(n.parameters.content ?? ''));
-  assert.deepEqual(docs, [input, profileExample]);
-  assert.deepEqual(notes, [profileExample]);
-  assert.deepEqual(prepare(docs[0]).body, input);
-  for (const example of [docs[1], ...notes]) {
-    const { plan, query, body } = prepare(example);
-    assert.deepEqual(body, { ...profileExample, hiringTitleKeywords: [] });
-    assert.deepEqual(plan.requestedDomains, ['web-scraping.dev']);
-    assert.equal(plan.estimatedMaxUsd, '0.003');
-    assert.equal(query.maxTotalChargeUsd, '0.01');
-    assert.match(plan.billingRule, /Permission required.*outside hiring coverage/);
-  }
+test('stale hiring requests, ambiguous and private inputs cannot enter the paid step',()=>{
+  for (const bad of [
+    {...input,hiringOnly:true},{...input,hiringIndexOnly:true},{...input,hiringTitleKeywords:['sales']},
+    {...input,companyResearch:false},{domains:['example.com']},{...input,companyUrl:'https://example.com'},
+    {...input,domains:[]},{...input,domains:Array(11).fill('example.com')},{...input,token:'NO'},
+    ...['127.0.0.1','x.test','localhost','https://a.com?secret=1','u@domain.com','https://foo.com#x','file:///tmp/a','demo.org:8000'].map(x=>({...input,domains:[x]}))
+  ]) assert.throws(()=>prepare(bad));
 });
 
-test('bare lists, URLs and partial index flags default to index-only, conflicting settings stop before payment', () => {
-  const companyUrl = 'https://www.TEAM.example.com/path';
-  const domains = ['team.example.com'];
-  for (const data of [
-    { companyUrl }, { domains }, { domains, hiringOnly: true }, { companyUrl, hiringIndexOnly: true },
-    { domains: [companyUrl, ...domains], companyResearch: false },
-  ]) {
-    const { plan, body } = prepare(data);
-    assert.deepEqual(body, { domains, hiringOnly: true, hiringIndexOnly: true, hiringTitleKeywords: [] });
-    assert.equal(plan.estimatedMaxUsd, '0.003');
+test('profile order, website facts and manual review do not expose jobs or private errors',()=>{
+  const rows=samples.map(x=>({...x,jobUrl1:'https://invalid.example',openJobs:42,error:'hidden-value'})).reverse();
+  const data=report(batch,rows);
+  assert.deepEqual(data.map(d=>d.domain),batch.domains);
+  assert.ok(data.every(d=>d.outcome==='website_profile'&&d.sourceUrl&&d.checkedAt&&d.companyName));
+  assert.doesNotMatch(JSON.stringify(data),/openJobs|jobUrl|hidden-value/);
+  assert.doesNotMatch(JSON.stringify(samples),/openJobs|jobUrl|hiringStatus|matchingJobs/);
+  assert.equal(report(batch,[rows[0]])[0].outcome,'missing_result');
+  assert.equal(report(batch,[samples[0],samples[0]])[0].outcome,'ambiguous_result');
+  for (const bad of [{mode:'wrong'},{sourceUrl:'file:///tmp/unsafe'},{checkedAt:'yesterday'},{profileMode:false}]) {
+    const row=report(batch,[{...samples[0],...bad}])[0];
+    assert.equal(row.outcome,'invalid_result');
+    assert.equal(row.companyName,null);
   }
-  for (const invalid of [
-    { ...input, companyResearch: true }, { ...input, hiringOnly: false }, { ...input, hiringIndexOnly: false },
-    { ...input, requireHiringEvidence: true }, { companyUrl, requireHiringEvidence: false },
-    { ...profileExample, hiringOnly: true }, { ...profileExample, hiringIndexOnly: true },
-    { ...profileExample, requireHiringEvidence: 'true' }, { ...profileExample, requireHiringEvidence: null },
-    { domains, companyResearch: 'true' }, { domains, hiringIndexOnly: 'true' }, { domains, hiringOnly: null },
-  ]) assert.throws(() => prepare(invalid));
-});
-
-test('index diagnostics preserve unknowns and website results cannot stand in for index evidence', () => {
-  const [first] = indexed;
-  const data = { domains: [first.domain] };
-  const check = patch => report(data, [{ ...first, ...patch }])[0];
-  const unnamed = check({ companyName: null, companyNameSource: null });
-  assert.equal(unnamed.companyName, null);
-  assert.equal(unnamed.review, 'matches');
-  const missing = check({ status: 'error', hiringStatus: 'not_indexed', hiringVerification: 'not_indexed',
-    sourceUrl: null, companyName: null, openJobs: null, matchingJobs: null });
-  assert.equal(missing.review, 'not_indexed');
-  assert.match(missing.nextStep, /No result charge/);
-  assert.equal(missing.openJobs, null);
-  assert.equal(missing.jobUrl1, null);
-  assert.equal(missing.matchingAdded7d, null);
-  assert.equal(missing.hiringVerification, 'not_indexed');
-  assert.equal(check(samples[0]).review, 'invalid_result');
-  for (const patch of [
-    { hiringVerification: null }, { hiringVerification: 'employer_link' }, { hiringStatus: 'not_indexed' },
-    { ...samples[2], domain: first.domain, sourceUrl: snapshot },
-  ]) {
-    const row = check(patch);
-    assert.equal(row.review, 'incomplete_evidence');
-    assert.equal(row.openJobs, null);
-    assert.equal(row.jobUrl1, null);
-    assert.equal(row.hiringLinkSourceUrl, null);
+  const e=report(batch,[{...samples[0],status:'error',error:'internal reason'}])[0];
+  assert.equal(e.outcome,'profile_error');
+  assert.equal(e.sourceUrl,null);
+  for (const code of [400,401,403,429,503]) {
+    const output=report(batch,rows,code);
+    assert.ok(output.every(d=>d.outcome===([401,403].includes(code)?'auth':'request_error') && d.companyName===null));
+    assert.doesNotMatch(JSON.stringify(output),/hidden-value/);
   }
-});
-
-test('optional website batch deduplicates hostnames and preserves indexed and linked profile evidence', () => {
-  const data = {
-    domains: ['https://www.LINEAR.app/pricing', 'stripe.com', 'linear.app', 'apify.com'],
-    companyResearch: true, hiringTitleKeywords: [' Engineer ', 'engineer'],
-  };
-  const { body, plan, query } = prepare(data);
-  assert.deepEqual(body, { domains: ['linear.app', 'stripe.com', 'apify.com'], companyResearch: true, hiringTitleKeywords: ['engineer'], requireHiringEvidence: true });
-  assert.equal(plan.estimatedMaxUsd, '0.009');
-  assert.equal(query.maxTotalChargeUsd, '0.01');
-  const result = report(data, [...samples].reverse());
-  assert.deepEqual(result.map(r => r.domain), body.domains);
-  assert.deepEqual(result.map(r => r.matchingJobs), [7, 166, 9]);
-  assert.deepEqual(result.map(r => r.review), ['matches', 'matches', 'matches']);
-  assert.equal(result[2].openJobs, 14);
-  assert.equal(result[2].jobTitle1, samples[2].jobTitle1);
-  assert.equal(result[2].hiringVerification, 'employer_link');
-  assert.equal(result[2].hiringLinkSourceUrl, 'https://apify.com/jobs');
-  assert.equal(result[2].hiringProviders, 'ashby');
-  assert.equal(result[2].matchingAdded7d, null);
-  assert.equal(result[2].jobFirstSeenAt1, null);
-  assert.match(plan.billingRule, /checked board/);
-  assert.equal(result[2].sourceUrl, 'https://apify.com/');
-});
-
-test('hard limit of ten sites and a cap from $0.01 to $0.03 for every permitted size', () => {
-  const domains = Array.from({ length: 11 }, (_, i) => 'team' + i + '.example.com');
-  for (let n = 1; n <= 10; n++) {
-    for (const mode of [{}, { companyResearch: true }, { companyResearch: true, requireHiringEvidence: false }]) {
-      const { plan, query } = prepare({ ...mode, domains: domains.slice(0, n) });
-      assert.equal(plan.estimatedMaxUsd, (n * 0.003).toFixed(3));
-      assert.equal(query.maxTotalChargeUsd, n <= 3 ? '0.01' : n <= 6 ? '0.02' : '0.03');
-    }
-  }
-  for (const invalid of [
-    {}, { domains }, { domains, companyResearch: true }, { domains: [] }, { ...input, companyUrl: profileExample.companyUrl },
-    { domains: ['www.www.team.example.com'] }, { domains: ['allbirds.com'] }, { companyUrl: 'https://shop.allbirds.com', companyResearch: true },
-    { companyUrl: 'https://site.example.com/?key=value' }, { companyUrl: 'localhost' },
-    { companyUrl: 'http://127.0.0.1' }, { companyUrl: 'https://host.local' },
-    { companyUrl: 'https://user' + '@' + 'site.example.com' }, { companyUrl: 'javascript:void(0)' },
-    { ...input, requireHiringEvidence: 0 }, { ...input, requireHiringEvidence: 'false' },
-    { ...input, includeContacts: true }, { ...input, maxTotalChargeUsd: 10 },
-    { ...input, hiringTitleKeywords: [''] }, { ...input, hiringTitleKeywords: Array(26).fill('word') },
-  ]) assert.throws(() => prepare(invalid));
-  assert.throws(() => code('Preview cost', [input, input]));
-});
-
-test('simulated zero, positive and unavailable hiring evidence produce distinct next steps', () => {
-  const check = (patch, expected) => {
-    const [row] = report(input, [{ ...indexed[0], ...patch }]);
-    assert.equal(row.review, expected);
-    return row;
-  };
-  const none = check({ openJobs: 0, matchingJobs: 0 }, 'no_openings');
-  assert.equal(none.matchingJobs, 0);
-  assert.equal(none.jobUrl1, null);
-  assert.equal(check({ matchingJobs: 0 }, 'no_match').matchingJobs, 0);
-  assert.equal(check({ added7d: 1, matchingAdded7d: 1 }, 'new_matches').matchingAdded7d, 1);
-  for (const hiringStatus of ['stale', 'index_unavailable']) {
-    const failed = check({ status: 'error', hiringStatus }, 'coverage_error');
-    assert.equal(failed.openJobs, null);
-    assert.equal(failed.jobTitle1, null);
-  }
-  check({ status: 'error', hiringStatus: 'skipped' }, 'invalid_result');
-  const [error] = report(batch, [{ ...samples[0], status: 'error', hiringStatus: 'skipped', error: 'Target returned HTTP 403' }]);
-  assert.equal(error.review, 'profile_error');
-  check({ matchingJobs: null }, 'incomplete_evidence');
-  check({ matchingJobs: 900 }, 'incomplete_evidence');
-  check({ jobUrl1: null }, 'incomplete_evidence');
-  check({ mode: 'standard' }, 'invalid_result');
-});
-
-test('partial or rejected requests preserve one diagnostic per site without copying HTTP error bodies', () => {
-  const partial = report(batch, [samples[0], samples[0], samples[1]]);
-  assert.deepEqual(partial.map(r => r.review), ['ambiguous_result', 'matches', 'missing_result']);
-  assert.equal(report(input, [])[0].review, 'missing_result');
-  for (const status of [401, 403, 408, 429, 500, 504]) {
-    const results = report(batch, { error: 'excluded' }, status);
-    assert.equal(results[0].review, status === 401 || status === 403 ? 'auth' : 'request_error');
-    assert.ok(results.every(r => r.openJobs === null));
-    assert.doesNotMatch(JSON.stringify(results), /excluded/);
-  }
-});
-
-test('linked rows require first-party proof, provider sources and no imputed history', () => {
-  const direct = samples[2];
-  const [eu] = report({ companyUrl: 'https://acme.eu', companyResearch: true }, [{
-    ...direct, domain: 'acme.eu', companyName: 'Acme', sourceUrl: 'https://acme.eu/',
-    careersUrl: 'https://acme.eu/careers', hiringLinkSourceUrl: 'https://acme.eu/careers',
-    hiringProviders: 'greenhouse', hiringSourceUrls: 'https://job-boards.eu.greenhouse.io/acme',
-    jobUrl1: 'https://job-boards.eu.greenhouse.io/acme/jobs/123',
-  }]);
-  assert.equal(eu.review, 'matches');
-  assert.equal(eu.openJobs, direct.openJobs);
-  assert.equal(eu.matchingJobs, direct.matchingJobs);
-  assert.equal(eu.hiringSourceUrls, 'https://job-boards.eu.greenhouse.io/acme');
-  assert.equal(eu.jobTitle1, direct.jobTitle1);
-  assert.equal(eu.jobUrl1, 'https://job-boards.eu.greenhouse.io/acme/jobs/123');
-  const check = patch => report({ companyUrl: direct.domain, companyResearch: true }, [{ ...direct, ...patch }])[0];
-  for (const patch of [
-    { hiringLinkSourceUrl: null }, { hiringLinkSourceUrl: 'https://apify.com.other.com/jobs' },
-    { hiringSourceUrls: 'https://jobs.ashbyhq.com.evil.com/apify' }, { hiringSourceUrls: null },
-    { hiringSourceUrls: 'https://boards.eu.greenhouse.io/acme' },
-    { hiringSourceUrls: 'https://job-boards.eu.greenhouse.io.evil.com/acme' },
-    { matchingAdded7d: 0 }, { added7d: 1 }, { jobFirstSeenAt1: samples[0].jobFirstSeenAt1 },
-    { hiringBaselineAt: direct.hiringAsOf }, { hiringVerification: 'index' }, { jobUrl1: null },
-    { hiringStatus: 'not_indexed' }, { matchingJobs: direct.openJobs + 1 },
-  ]) {
-    const row = check(patch);
-    assert.equal(row.review, 'incomplete_evidence');
-    assert.equal(row.matchingJobs, null);
-    assert.equal(row.hiringLinkSourceUrl, null);
-    assert.equal(row.jobUrl1, null);
-  }
-  assert.equal(check({ openJobs: 0, matchingJobs: 0 }).review, 'no_openings');
-  assert.equal(check({ matchingJobs: 0 }).review, 'no_match');
-});
-
-test('optional website profiles require a checked board unless general research is explicitly selected', () => {
-  const site = { companyUrl: 'https://apify.com', companyResearch: true };
-  const unknown = { ...samples[2], hiringStatus: 'not_indexed', openJobs: null, matchingJobs: null,
-    jobTitle1: null, jobUrl1: null, hiringLinkSourceUrl: null, hiringVerification: null };
-  assert.equal(prepare(site).body.requireHiringEvidence, true);
-  for (const reason of ['ambiguous', 'unavailable', 'incomplete', 'blocked', 'not_found', 'unverified']) {
-    const row = report(site, [{ ...unknown, status: 'error', hiringVerification: reason }])[0];
-    assert.equal(row.review, 'unresolved_board');
-    assert.equal(row.matchingJobs, null);
-    assert.equal(row.hiringVerification, reason);
-  }
-  const general = { ...site, requireHiringEvidence: false };
-  assert.equal(prepare(general).body.requireHiringEvidence, false);
-  assert.match(prepare(general).plan.billingRule, /outside hiring/);
-  const [r] = report(general, [unknown]);
-  assert.equal(r.review, 'not_indexed');
-  assert.equal(r.openJobs, null);
-  assert.equal(r.companyName, 'Apify');
 });

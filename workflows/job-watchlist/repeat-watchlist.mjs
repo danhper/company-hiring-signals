@@ -21,6 +21,7 @@ node workflows/job-watchlist/repeat-watchlist.mjs --resume [--run-id RUN_ID]
 node workflows/job-watchlist/repeat-watchlist.mjs --demo
 
 Use --state DIR to select a private local directory. The default is ${DEFAULT_STATE}.
+The shared job index is paused. Only use sites you are authorized to check.
 Set APIFY_TOKEN in your environment for --live or --resume.`;
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -48,7 +49,8 @@ const WATCHLIST_FIELDS = new Set([
   'titleKeywords', 'newWithinDays', 'excludeJobIds',
 ]);
 
-function normalizeInput(input) {
+// Only read old checkpoints to recover an existing, already-started run.
+function normalizeLegacy(input) {
   if (!isObject(input) || input.searchIndex !== true) {
     throw new Error('Use a company watchlist export with searchIndex set to true.');
   }
@@ -85,6 +87,62 @@ function normalizeInput(input) {
     ...(input.newWithinDays === undefined ? {} : { newWithinDays: input.newWithinDays }),
     excludeJobIds: strings(Object.hasOwn(input, 'excludeJobIds') ? input.excludeJobIds : [], 'excludeJobIds', EXCLUSION_LIMIT),
   };
+}
+
+const LIVE_FIELDS = new Set([
+  'searchIndex', 'liveCompanyDomains', 'authorizedSources', 'maxJobsPerCompany',
+  'maxJobs', 'titleKeywords', 'excludeJobIds',
+]);
+const PAUSED = 'The shared job index is paused. Use --resume for a pending run or start a separate local list of authorized websites.';
+const DEMO = 'careers.example';
+const domainsFor = input => input.searchIndex ? input.companyDomains : input.liveCompanyDomains;
+
+function normalizeInput(input) {
+  if (input?.searchIndex === true) return normalizeLegacy(input);
+  if (!isObject(input) || input.searchIndex !== false) throw new Error('Set searchIndex to false.');
+  if (Object.hasOwn(input, 'watchlistName') || input.skipEmployersFor14Days === true) {
+    throw new Error('Named watchlists are paused on Apify. Use a separate local list for authorized checks.');
+  }
+  for (const key of Object.keys(input)) {
+    if (LIVE_FIELDS.has(key)) continue;
+    if (!Object.hasOwn(DEFAULTS, key) || !isDeepStrictEqual(input[key], DEFAULTS[key])) {
+      throw new Error('Only use the supported website fields. A paused index filter cannot be converted to a website check.');
+    }
+  }
+  const sites = input.liveCompanyDomains;
+  if (!Array.isArray(sites) || !within(sites.length, 1, 10)) throw new Error('Supply 1 to 10 employer domains.');
+  const normalized = [];
+  for (const entry of sites) {
+    const raw = typeof entry === 'string' ? entry.trim().toLowerCase() : '';
+    const domain = raw.replace(/^www\./, '');
+    if (domain.length > 253 || !DOMAIN.test(domain) || domain.startsWith('www.') ||
+        /(^|\.)smartrecruiters\.com$/.test(domain) ||
+        (/(^|\.)careers\.example$/.test(domain) && (raw !== DEMO || sites.length !== 1)) ||
+        normalized.some(other => domain === other || domain.endsWith('.' + other) || other.endsWith('.' + domain))) {
+      throw new Error('Check each bare domain. Avoid duplicates, overlapping sites, SmartRecruiters and mixed demo inputs.');
+    }
+    normalized.push(domain);
+  }
+  const demo = normalized[0] === DEMO;
+  if (input.authorizedSources !== !demo) {
+    throw new Error('Only use authorizedSources set to true with explicit permission for every site and linked board. Use false for the demo.');
+  }
+  if (!within(input.maxJobs, 1, 5000) || !within(input.maxJobsPerCompany, 1, 5000)) {
+    throw new Error('Set both job caps to whole numbers from 1 to 5,000.');
+  }
+  return {
+    searchIndex: false, companyBoards: [], authorizedSources: input.authorizedSources,
+    liveCompanyDomains: normalized, maxJobsPerCompany: input.maxJobsPerCompany, maxJobs: input.maxJobs,
+    titleKeywords: strings(Object.hasOwn(input, 'titleKeywords') ? input.titleKeywords : [], 'titleKeywords', 100),
+    excludeJobIds: strings(Object.hasOwn(input, 'excludeJobIds') ? input.excludeJobIds : [], 'excludeJobIds', EXCLUSION_LIMIT),
+  };
+}
+
+function requireLive(input) {
+  if (input.searchIndex !== false) throw new Error(PAUSED);
+  if (input.authorizedSources !== true || input.liveCompanyDomains.includes(DEMO)) {
+    throw new Error('Keep the fictional demo offline. Choose your own authorized sites for a live run.');
+  }
 }
 
 function importedInput(raw) {
@@ -293,11 +351,13 @@ function safeLink(value) {
 
 function verifyExport(input, jobs, summary, rawNext) {
   const invalid = message => { throw new Error(`Could not verify this export. ${message}`); };
-  if (!isObject(summary) || summary.searchIndex !== true || typeof summary.incomplete !== 'boolean' ||
+  if (!isObject(summary) || summary.searchIndex !== input.searchIndex ||
+      (!input.searchIndex && (summary.liveCompanies !== true || summary.sample === true)) ||
+      typeof summary.incomplete !== 'boolean' ||
       typeof summary.chargeLimitReached !== 'boolean' || typeof summary.hasMoreMatches !== 'boolean' ||
       !within(summary.pushedJobs, 0, input.maxJobs) || !Array.isArray(jobs) ||
       jobs.length !== summary.pushedJobs || !Array.isArray(summary.domainCoverage) ||
-      summary.domainCoverage.length !== input.companyDomains.length) {
+      summary.domainCoverage.length !== domainsFor(input).length) {
     invalid('RUN_SUMMARY does not agree with the watchlist and result count.');
   }
 
@@ -306,7 +366,7 @@ function verifyExport(input, jobs, summary, rawNext) {
     const current = row?.status === 'current' && validTime(row.checkedAt) &&
       within(row.openJobs, 0, Number.MAX_SAFE_INTEGER) && within(row.eligibleJobs, 0, row.openJobs);
     const unknown = row?.status === 'unknown' && row.checkedAt === null && row.openJobs === null && row.eligibleJobs === null;
-    if ((!current && !unknown) || !input.companyDomains.includes(row.domain) || coverage.has(row.domain)) {
+    if ((!current && !unknown) || !domainsFor(input).includes(row.domain) || coverage.has(row.domain)) {
       invalid('RUN_SUMMARY has inconsistent company coverage.');
     }
     coverage.set(row.domain, current ? row.eligibleJobs : 0);
@@ -473,7 +533,7 @@ async function retrieve(api, dir, pending, requestedId, stdout) {
 
   const current = summary.domainCoverage.filter(row => row.status === 'current').length;
   stdout(`Saved ${jobs.length} job rows from run ${id} in ${runDir}`);
-  stdout(`Checked coverage for ${current} of ${pending.input.companyDomains.length} companies. See RUN_SUMMARY.json.`);
+  stdout(`Checked coverage for ${current} of ${domainsFor(pending.input).length} companies. See RUN_SUMMARY.json.`);
   if (summary.incomplete) stdout('The Actor reported incomplete coverage. Review RUN_SUMMARY.json.');
   if (summary.chargeLimitReached) stdout('The Actor reached the charge limit.');
   if (summary.hasMoreMatches) stdout('More matches may be available in a later check.');
@@ -498,6 +558,7 @@ async function startOrResume(args, fileInput, api, stdout) {
       const prior = await latestInput(dir);
       const input = args.next ? prior : fileInput;
       if (!input) throw new Error('Run your first approved watchlist export before using --next.');
+      requireLive(input);
       if (prior && !isDeepStrictEqual(input, prior)) {
         throw new Error('This input differs from the last verified NEXT_INPUT. Use --next to keep your filters and exclusions.');
       }
@@ -530,11 +591,15 @@ async function startOrResume(args, fileInput, api, stdout) {
 }
 
 function showPlan(input, ceiling, stdout, heading) {
-  const max = Math.min(input.maxJobs, input.maxJobsPerCompany * input.companyDomains.length);
+  if (input.searchIndex) throw new Error(PAUSED);
+  if (!input.authorizedSources) {
+    stdout('Offline preview of two fictional engineering listings. The demo has no job-result charges.');
+    return;
+  }
+  const max = Math.min(input.maxJobs, input.maxJobsPerCompany * input.liveCompanyDomains.length);
   const exposed = Math.max(0, input.excludeJobIds.length + max - EXCLUSION_LIMIT);
-  stdout(`${heading}. ${input.companyDomains.length} companies, up to ${max} jobs and ${input.maxJobsPerCompany} per company.`);
+  stdout(`${heading}. ${input.liveCompanyDomains.length} companies, up to ${max} jobs and ${input.maxJobsPerCompany} per company.`);
   stdout(`Skipping ${input.excludeJobIds.length} previously delivered IDs.`);
-  if (input.newWithinDays) stdout(`Keeping jobs first observed within ${input.newWithinDays} days.`);
   if (input.titleKeywords.length) stdout(`Title filters ${JSON.stringify(input.titleKeywords)}`);
   stdout(`At $0.002 per job, up to $${(max * 0.002).toFixed(3)} in job-result charges.`);
   if (ceiling) stdout(`Apify event charge ceiling $${ceiling}.`);
@@ -552,6 +617,7 @@ export async function runCli(argv, {
     }
     const file = args.demo ? new URL('call-actor.json', import.meta.url) : args.filename;
     const fileInput = file ? importedInput(await readJson(file)) : undefined;
+    if (fileInput && args.live) requireLive(fileInput);
     if (args.live || args.resume) {
       if (typeof process.getuid !== 'function') throw new Error('Use macOS, Linux or WSL for private local state.');
       const token = env.APIFY_TOKEN;
