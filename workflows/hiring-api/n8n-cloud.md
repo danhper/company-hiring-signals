@@ -1,46 +1,40 @@
-# Check Newly Observed Job Openings in n8n Cloud
+# Look Up Employer Careers Links in n8n Cloud
 
-Check up to five recent remote roles, confirm the original posting and download the rows as CSV. The public API at `https://hiring.signalbeam.dev` needs no account or API key. Use an existing n8n workspace or run the two commands in a terminal.
+Import one of the read-only `GET` requests below into an n8n **HTTP Request** node to resolve company domains to employer careers pages. `https://hiring.signalbeam.dev` requires no account, credential, or API key.
 
-## Find recent openings
+Shared job counts, role searches, and CSV exports are paused (`hiringCountsAvailable: false`). Use these requests only to locate employer careers pages for manual review—never to claim verified vacancies or trigger automated emails or outreach.
 
-Copy this `curl` command to inspect newly observed remote openings from the last 7 days.
+## Option 1: Fetch the static directory once (private lists)
 
-```sh
-curl -H 'Accept: application/json' 'https://hiring.signalbeam.dev/api/jobs?newWithinDays=7&remoteOnly=true&limit=5'
-```
-
-Follow the [official n8n HTTP Request Import cURL steps](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest#import-curl-command) for one manual run.
-
-1. Add an **HTTP Request** node (version 3 or newer) to a canvas and stay on the **Parameters** tab.
-2. Select **Import cURL** to open the **Import cURL command** modal.
-3. Paste the `curl` command above into the text box and select **Import** (this replaces any existing fields in that node).
-4. Select **Execute step** to run one manual check and inspect the JSON output.
-
-Look for `jobs[]`. Each row includes an employer `domain`, a job `title` and an original `url`. Open that link to confirm the job is still available. Check `remoteScope` for country restrictions. A remote job can still be limited to one country.
-
-The seven days refer to when SignalBeam first observed an opening after the initial board check. Initial inventory is excluded. `publishedAt` comes from the employer and can be older or missing. Only current jobs from covered Greenhouse, Lever and Ashby boards checked within the past 24 hours appear.
-
-## Verify an employer
-
-Import the second command into a fresh HTTP Request node to check Linear for engineering roles. To check a company from the first result, replace `linear.app` with its public domain. Change or remove `title=engineer` as needed.
+When matching a private spreadsheet or prospect list (up to 500 domains), fetch the full static directory once with no query parameters so your domains are never sent to SignalBeam:
 
 ```sh
-curl -H 'Accept: application/json' 'https://hiring.signalbeam.dev/api/company?domain=linear.app&title=engineer'
+curl -H 'Accept: application/json' 'https://hiring.signalbeam.dev/links.json'
 ```
 
-The employer check covers all open jobs on the reviewed board. It does not inherit the remote or seven-day filters.
+Follow the [n8n HTTP Request Import cURL steps](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest#import-curl-command) for a manual check:
 
-| Result | How to read it |
+1. Add an **HTTP Request** node (v3 or newer) to an inactive workflow canvas and stay on **Parameters**.
+2. Select **Import cURL**, paste the command above, and choose **Import**.
+3. Select **Execute step** once and inspect `employers[]`, `reviewDate`, and `hiringCountsAvailable` (`false`).
+4. Match up to 500 bare domains locally (trim whitespace, lowercase, remove one leading `www.`, and compare on exact `domain`), or run [`node check-hiring.mjs --links`](../../README.md#match-domains-locally-from-the-terminal) offline after downloading.
+
+## Option 2: Resolve 1 to 20 public domains directly
+
+When querying 1 to 20 public employer domains that are safe to disclose in an HTTPS request, call `/api/links` with one `domain` parameter per company:
+
+```sh
+curl -H 'Accept: application/json' 'https://hiring.signalbeam.dev/api/links?domain=stripe.com&domain=example.org'
+```
+
+- Pass 1 to 20 bare domains (`stripe.com`, `linear.app`) without schemes, paths, email addresses, or extra parameters (`title` and `source` are rejected with HTTP 400).
+- `results[]` keeps the exact request order.
+
+| Status / HTTP code | Meaning |
 | --- | --- |
-| `matched` | Check `checkedAt`, `openJobs` and `matchingJobs`. A zero count is meaningful here. Open `boardUrl` or one of up to three `examples[].url` links. |
-| `not_indexed` | Try `example.invalid` as the domain to see this case. Counts are `null`. Check the employer’s careers page. |
-| `unavailable` | No current complete check is available. Counts are `null`. Check again later. |
+| `matched` (`200`) | Returns `name`, `provider`, and `boardUrl`. Open `boardUrl` directly to check whether any roles are open. |
+| `unknown` (`200`) | Domain is absent from the reviewed directory; `name`, `provider`, and `boardUrl` are `null`. Check the employer's website directly. |
+| `400` | Request had 0 or more than 20 domains, non-bare domains, or unsupported query parameters. Fix the input before retrying. |
+| `503` (`index_paused`) | Returned by paused legacy routes (`/api/jobs`, `/api/company`, `/api/signals`, `*.csv`). Stop retrying and do not treat `503` as zero openings. |
 
-## Save the results
-
-[Download the same seven-day search as CSV](https://hiring.signalbeam.dev/jobs.csv?newWithinDays=7&remoteOnly=true&limit=5) and open it in Excel or import it into Google Sheets. The live results can change between requests. Keep the original `url` so you can spot duplicate postings on a later check. CSV supports up to 50 rows and the JSON job search supports up to 100.
-
-Only send public search terms and employer domains to these endpoints. For a private list, [compare up to 5,000 domains in your browser](https://hiring.signalbeam.dev/company-watchlist?source=github) before you decide to export.
-
-For a larger batch with per-company limits, [try the optional paid Apify example](https://apify.com/danhper/ats-remote-jobs-engine/examples/jobs-by-company-domain). An Apify account is required. The starter requests up to two results per company and six in total, at $0.002 each ($0.012 for all six). Review your spending cap and any platform charges before running it.
+For corrections to directory links, email [contact@signalbeam.dev](mailto:contact@signalbeam.dev).

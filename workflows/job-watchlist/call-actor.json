@@ -1,18 +1,17 @@
 {
   "actor": "danhper/ats-remote-jobs-engine",
   "input": {
-    "searchIndex": true,
+    "searchIndex": false,
+    "authorizedSources": false,
     "companyBoards": [],
-    "companyDomains": [
-      "stripe.com",
-      "linear.app",
-      "anthropic.com"
+    "liveCompanyDomains": [
+      "careers.example"
     ],
     "titleKeywords": [
       "engineer"
     ],
-    "maxJobsPerCompany": 1,
-    "maxJobs": 3
+    "maxJobsPerCompany": 2,
+    "maxJobs": 2
   },
   "waitSecs": 35,
   "callOptions": {

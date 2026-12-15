@@ -6,8 +6,8 @@ import { test } from 'node:test';
 import { runCli } from './repeat-watchlist.mjs';
 
 const search = {
-  searchIndex: true, companyBoards: [], companyDomains: ['linear.app', 'zero.example'],
-  titleKeywords: ['engineer'], newWithinDays: 7, maxJobsPerCompany: 1, maxJobs: 2,
+  searchIndex: false, authorizedSources: true, companyBoards: [], liveCompanyDomains: ['linear.app', 'zero.example'],
+  titleKeywords: ['engineer'], maxJobsPerCompany: 1, maxJobs: 2,
 };
 const actorId = 'VUKmodbh8nS99aNbF';
 const startedAt = '2026-12-14T16:00:00.000Z';
@@ -57,7 +57,8 @@ function fake(t, opts = {}) {
       assert.equal(url.searchParams.get('waitForFinish'), '0');
       assert.equal(url.searchParams.get('restartOnError'), 'false');
       storedInput = JSON.parse(options.body);
-      assert.equal(storedInput.searchIndex, true);
+      assert.equal(storedInput.searchIndex, false);
+      assert.equal(storedInput.authorizedSources, true);
       await opts.posted?.(storedInput);
       return Response.json({ data: { id } });
     }
@@ -78,7 +79,7 @@ function fake(t, opts = {}) {
     if (url.pathname === '/v2/key-value-stores/Store1/records/RUN_SUMMARY') {
       if (opts.summaryError) return new Response('Do not print fixture-token here', { status: 503 });
       return Response.json({
-        searchIndex: true, hasMoreMatches: false, incomplete: false, chargeLimitReached: false,
+        searchIndex: false, liveCompanies: true, hasMoreMatches: false, incomplete: false, chargeLimitReached: false,
         expiredExcludedIds: Math.max(0, storedInput.excludeJobIds.length + result.length - 10_000),
         pushedJobs: result.length,
         domainCoverage: [
@@ -113,17 +114,17 @@ const postCount = requests => requests.filter(({ options }) => options.method ==
 test('preview and demo are offline and create no state', async t => {
   const ctx = await setup(t);
   assert.equal(await ctx.preview(failFetch), 0);
-  assert.match(ctx.output.join(' '), /Offline preview.*2 companies.*7 days/);
+  assert.match(ctx.output.join(' '), /Offline preview.*2 companies.*engineer/);
   assert.equal(await runCli(['--demo'], { fetchFn: failFetch, stdout: () => {} }), 0);
   assert.equal(await ctx.preview(failFetch, [new URL('call-actor.json', import.meta.url).pathname]), 0);
   await assert.rejects(fs.stat(ctx.dir), { code: 'ENOENT' });
 });
 
-test('500 employers reuse the same spending and job limits, and 501 stop before a request', async t => {
-  const domains = [...search.companyDomains, ...Array.from({length:498}, (_, i) => `company${i}.example`)];
-  const ctx = await setup(t, {...search, companyDomains:domains});
+test('10 employers reuse the same spending and job limits, and 11 stop before a request', async t => {
+  const domains = [...search.liveCompanyDomains, ...Array.from({length:8}, (_, i) => `company${i}.example`)];
+  const ctx = await setup(t, {...search, liveCompanyDomains:domains});
   assert.equal(await ctx.preview(failFetch), 0);
-  assert.match(ctx.output.join(' '), /500 companies, up to 2 jobs/);
+  assert.match(ctx.output.join(' '), /10 companies, up to 2 jobs/);
   const unknown = domain => ({domain, status:'unknown', openJobs:null, eligibleJobs:null, checkedAt:null});
   const summary = {domainCoverage:[
     {domain:'linear.app', status:'current', openJobs:6, eligibleJobs:5, checkedAt:startedAt},
@@ -133,14 +134,14 @@ test('500 employers reuse the same spending and job limits, and 501 stop before 
   const api = fake(t, {summary});
   assert.equal(await ctx.live(api.fetchFn), 0, ctx.output.join(' '));
   assert.equal(postCount(api.requests), 1);
-  assert.deepEqual(api.input().companyDomains, domains);
+  assert.deepEqual(api.input().liveCompanyDomains, domains);
   assert.equal(api.input().maxJobs, 2);
   assert.equal(api.input().maxJobsPerCompany, 1);
-  assert.deepEqual(JSON.parse(await ctx.saved('NEXT_INPUT.json')).companyDomains, domains);
+  assert.deepEqual(JSON.parse(await ctx.saved('NEXT_INPUT.json')).liveCompanyDomains, domains);
 
-  const invalid = await setup(t, {...search, companyDomains:[...domains,'other.example']});
+  const invalid = await setup(t, {...search, liveCompanyDomains:[...domains,'other.example']});
   assert.equal(await invalid.live(failFetch), 1);
-  assert.match(invalid.output.join(' '), /1 to 500 employer domains/);
+  assert.match(invalid.output.join(' '), /1 to 10 employer domains/);
   await assert.rejects(fs.stat(invalid.dir), {code:'ENOENT'});
 });
 
@@ -181,7 +182,7 @@ test('invalid ceiling, missing approval, missing token and broader searches make
   }
   assert.equal(await ctx.live(failFetch, [ctx.filename, '--live']), 1);
   assert.equal(await ctx.live(failFetch, undefined, {}), 1);
-  await fs.writeFile(ctx.filename, JSON.stringify({ ...search, companyDomains: [] }));
+  await fs.writeFile(ctx.filename, JSON.stringify({ ...search, liveCompanyDomains: [] }));
   assert.equal(await ctx.live(failFetch), 1);
   await fs.writeFile(ctx.filename, JSON.stringify({ ...search, companyBoards: ['ashby:linear'] }));
   assert.equal(await ctx.live(failFetch), 1);
@@ -271,7 +272,7 @@ test('a concurrent process cannot POST against the same checkpoint', async t => 
 test('coverage, next-input, URL and paid row mismatches keep the checkpoint', async t => {
   for (const opts of [
     { summary: { pushedJobs: 0 } }, { summary: { domainCoverage: [] } },
-    { rawNext: { companyDomains: ['linear.app'] } }, { rawNext: { excludeJobIds: [] } },
+    { rawNext: { liveCompanyDomains: ['linear.app'] } }, { rawNext: { excludeJobIds: [] } },
     { rawNext: { skipEmployersFor14Days: true } }, { rawNext: { watchlistName: 'changed' } },
     { jobs: [{ ...job, url: 'javascript:alert(1)' }] },
     { jobs: [{ ...job, domain: 'zero.example' }] },
@@ -327,4 +328,57 @@ test('a refused start can be corrected, but timeouts and uncertain failures keep
       assert.equal(starts, 2);
     }
   }
+});
+
+test('old searches, unconfirmed requests and combinations with the demo cannot create a paid run', async t => {
+  for (const fields of [
+    { authorizedSources: undefined }, { authorizedSources: 'true' }, { authorizedSources: false },
+    { newWithinDays: 7 }, { companyDomains: ['extra.example'] }, {searchIndex: true},
+    { liveCompanyDomains: ['careers.example'] }, { liveCompanyDomains: ['careers.example','shop.example'] },
+    { liveCompanyDomains: ['shop.example','WWW.SHOP.EXAMPLE'] }, { liveCompanyDomains: ['shop.example','uk.shop.example'] },
+    { liveCompanyDomains: ['api.smartrecruiters.com'] }, { liveCompanyDomains: ['www.careers.example'] },
+  ]) {
+    const ctx = await setup(t, {...search,...fields});
+    let calls = 0;
+    assert.equal(await ctx.live(async()=>{calls++;throw new Error('no');}), 1);
+    assert.equal(calls, 0);
+    await assert.rejects(fs.stat(ctx.dir), {code:'ENOENT'});
+  }
+  const ctx = await setup(t, { searchIndex:true, companyDomains:['linear.app'], maxJobsPerCompany:1, maxJobs:1 });
+  assert.equal(await ctx.live(failFetch), 1);
+  assert.match(ctx.output.at(-1), /paused/);
+  assert.equal(await ctx.live(failFetch, [new URL('call-actor.json',import.meta.url).pathname,'--live','--max-charge-usd','0.01']), 1);
+  assert.match(ctx.output.at(-1), /demo offline/);
+  await assert.rejects(fs.stat(ctx.dir), {code:'ENOENT'});
+});
+
+test('cannot silently renew permission from another mode, sample or unapproved next input', async t => {
+  for (const opts of [
+    {summary:{liveCompanies: false}}, {summary:{sample:true}}, {summary:{searchIndex:true}},
+    {rawNext:{authorizedSources:false}}, {rawNext:{companyDomains:['new.example']}},
+    {rawNext:{liveCompanyDomains:['other.example']}},
+  ]) {
+    const ctx = await setup(t), api = fake(t,opts);
+    assert.equal(await ctx.live(api.fetchFn), 1);
+    assert.equal(postCount(api.requests), 1);
+    await ctx.read('pending.json');
+    assert.equal(await ctx.next(api.fetchFn), 1);
+    assert.equal(postCount(api.requests), 1);
+  }
+});
+
+test('an outstanding legacy run can be read once but can never start a new search', async t => {
+  const legacy = {searchIndex:true,companyBoards:[],companyDomains:search.liveCompanyDomains,
+    titleKeywords:['engineer'],maxJobsPerCompany:1,maxJobs:2,excludeJobIds:[]};
+  const ctx = await setup(t,legacy);
+  await fs.mkdir(ctx.dir,{mode:0o700});
+  const checkpoint = {version:1,actor:'danhper/ats-remote-jobs-engine',runId:'RunOne',
+    createdAt:new Date().toISOString(),ceiling:'0.0104',input:legacy};
+  await fs.writeFile(path.join(ctx.dir,'pending.json'),JSON.stringify(checkpoint),{mode:0o600});
+  const api = fake(t,{initialInput:legacy,summary:{searchIndex:true,liveCompanies:undefined}});
+  assert.equal(await ctx.resume(api.fetchFn),0,ctx.output.join(' '));
+  assert.equal(JSON.parse(await ctx.saved('JOBS.json'))[0].id,job.id);
+  assert.equal(await ctx.next(api.fetchFn),1);
+  assert.match(ctx.output.at(-1),/paused/);
+  assert.equal(postCount(api.requests),0);
 });
