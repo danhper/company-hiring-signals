@@ -1,4 +1,6 @@
 # Company hiring signals — employer careers directory
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-danhper-company-hiring-signals-b45abc61/badge.svg)](https://www.tensorblock.co/mcp/servers/github-danhper-company-hiring-signals-b45abc61)
+
 
 Match company domains to reviewed public employer careers pages (`Greenhouse`, `Ashby`, and `Lever`) locally from your terminal, in your browser, or over read-only REST and MCP.
 
