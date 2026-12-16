@@ -2,6 +2,20 @@
 
 Use the [manual template](company-research.n8n.json) to get a flat result per requested company, with the source page, check time, public company name, technology, mail provider, DMARC status and careers link where available. The [three example profiles](sample-profiles.json) show selected fields from 14 December 2026. They are dated examples. Shared hiring counts and job history are paused. A careers link tells you where to check for openings.
 
+## Check one website for free
+
+Before configuring Apify, [preview a company profile](https://signalbeam.dev/company-research?source=github) or run this request against SignalBeam's own site.
+
+```sh
+curl -fsS https://signalbeam.dev/api/company-profile \
+  -H 'Content-Type: application/json' \
+  -d '{"domain":"signalbeam.dev"}'
+```
+
+Compare `companyName` with `companyNameSource` and inspect `sourceUrl` and `checkedAt`. The homepage can suggest a name. Leave missing values blank and skip any row with `status` set to `unavailable`. Use only public sites you have permission to check. This request sends one domain to SignalBeam and never starts a paid run.
+
+The paid template adds fields such as technology and mail DNS. It can infer a different name. For an assistant, the free [SiteLens MCP tool](https://signalbeam.dev/docs?source=github#mcp) `research_company` accepts the same JSON input.
+
 ## Inspect the cost before running
 
 1. Import the template into your n8n editor. It has no saved credentials and no schedule.

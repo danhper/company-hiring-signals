@@ -100,7 +100,7 @@ npx skills add danhper/company-hiring-signals --skill company-hiring-signals
 
 ## Workflow compatibility notes
 
-- **Company website research (`workflows/company-research/`)**: The manual [n8n website research template](workflows/company-research/) inspects authorized public company homepages (visible technology, mail DNS, DMARC, and careers links where available) with an offline cost preview. Shared hiring counts and job history options are disabled.
+- **Company website research (`workflows/company-research/`)**: [Preview one public website free](https://signalbeam.dev/company-research?source=github) to see its source and available links. The manual [n8n website research template](workflows/company-research/) inspects authorized public company homepages (visible technology, mail DNS, DMARC, and careers links where available) with an offline cost preview. Shared hiring counts and job history options are disabled.
 - [Notes for older spreadsheets](workflows/sdr-hiring/README.md) explain the pause and how to interpret saved snapshots. The historical workbook is no longer distributed.
 - The [manual board check](workflows/job-watchlist/) supports sites you have permission to check. Its fictional example has no job-result charge. You can recover old exports, but shared-index searches remain paused.
 
