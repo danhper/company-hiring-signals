@@ -69,6 +69,7 @@ function fake(t, opts = {}) {
       assert.equal(url.searchParams.get('waitForFinish'), '60');
       return Response.json({ data: {
         id, actId: opts.actorId ?? actorId, status: opts.status ?? 'SUCCEEDED',
+        chargedEventCounts: opts.counts,
         defaultKeyValueStoreId: 'Store1', defaultDatasetId: 'Dataset1',
         startedAt: new Date().toISOString(), maxTotalChargeUsd: opts.charge ?? 0.0104,
       } });
@@ -81,7 +82,7 @@ function fake(t, opts = {}) {
       return Response.json({
         searchIndex: false, liveCompanies: true, hasMoreMatches: false, incomplete: false, chargeLimitReached: false,
         expiredExcludedIds: Math.max(0, storedInput.excludeJobIds.length + result.length - 10_000),
-        pushedJobs: result.length,
+        pushedJobs: result.length, chargedEvents: result.length,
         domainCoverage: [
           { domain: 'linear.app', status: 'current', openJobs: 6, eligibleJobs: 5, checkedAt: startedAt },
           { domain: 'zero.example', status: 'current', openJobs: 0, eligibleJobs: 0, checkedAt: startedAt },
@@ -294,7 +295,85 @@ test('expired exclusion IDs are archived and reported', async t => {
   assert.equal(await ctx.live(first.fetchFn), 0, ctx.output.join('\n'));
   assert.deepEqual(JSON.parse(await ctx.saved('EXPIRED_JOB_IDS.json')), [exclusions[0]]);
   assert.deepEqual(JSON.parse(await ctx.saved('NEXT_INPUT.json')).excludeJobIds, [...exclusions.slice(1), job.id]);
-  assert.match(ctx.output.join('\n'), /1 exclusions expired/);
+  assert.match(ctx.output.join('\n'), /1 exclusion expired/);
+});
+
+test('a full history needs a fresh decision before a repeat can charge for a dropped ID', async t => {
+  const exclusions = Array.from({ length: 10_000 }, (_, i) => `prior_${i}`);
+  const ctx = await setup(t, { ...search, excludeJobIds: exclusions });
+  assert.equal(await ctx.live(fake(t).fetchFn), 0, ctx.output.join('\n'));
+  const rolled = JSON.parse(await ctx.saved('NEXT_INPUT.json'));
+  assert.ok(!rolled.excludeJobIds.includes(exclusions[0]));
+  const repeat = fake(t, { id: 'RunTwo', jobs: [{ ...job, id: exclusions[0] }] });
+  assert.equal(await ctx.preview(failFetch, ['--next']), 0);
+  assert.match(ctx.output.join('\n'), /Older jobs may be charged again/);
+  assert.equal(await ctx.next(repeat.fetchFn), 1);
+  assert.match(ctx.output.at(-1), /--accept-repeat-risk/);
+  await fs.writeFile(ctx.filename, JSON.stringify(rolled));
+  assert.equal(await ctx.live(repeat.fetchFn), 1);
+  assert.match(ctx.output.at(-1), /--accept-repeat-risk/);
+  assert.equal(repeat.requests.length, 0);
+  await assert.rejects(ctx.read('pending.json'), { code: 'ENOENT' });
+  assert.equal(JSON.parse(await ctx.read('latest.json')).runId, 'RunOne');
+
+  const reviewed = ['--next', '--live', '--max-charge-usd', '0.0104', '--accept-repeat-risk'];
+  assert.equal(await ctx.live(repeat.fetchFn, reviewed), 0, ctx.output.join('\n'));
+  assert.equal(postCount(repeat.requests), 1);
+  assert.deepEqual(repeat.input().excludeJobIds, rolled.excludeJobIds);
+  const later = fake(t, { id: 'RunThree', jobs: [] });
+  assert.equal(await ctx.next(later.fetchFn), 1);
+  assert.equal(later.requests.length, 0);
+});
+
+test('acceptance is limited to live repeats with a full history and a fresh ceiling', async t => {
+  const ctx = await setup(t);
+  const first = fake(t);
+  assert.equal(await ctx.live(first.fetchFn), 0);
+  const repeat = fake(t, { id: 'RunTwo', jobs: [] });
+  for (const argv of [
+    ['--next'], ['--next', '--live'], ['--resume'], [ctx.filename, '--live', '--max-charge-usd', '0.01'],
+    ['--next', '--live', '--max-charge-usd', '0.01'],
+  ]) {
+    assert.equal(await ctx.live(repeat.fetchFn, [...argv, '--accept-repeat-risk']), 1);
+    await assert.rejects(ctx.read('pending.json'), { code: 'ENOENT' });
+  }
+  assert.equal(repeat.requests.length, 0);
+});
+
+test('a pending repeat cannot preview stale history or trigger a second start', async t => {
+  const ctx = await setup(t);
+  assert.equal(await ctx.live(fake(t).fetchFn), 0);
+  const repeat = fake(t, { id: 'RunTwo', jobs: [], summaryError: true });
+  assert.equal(await ctx.next(repeat.fetchFn), 1);
+  assert.equal(await ctx.preview(failFetch, ['--next']), 1);
+  assert.match(ctx.output.at(-1), /--resume/);
+  const recovery = fake(t, { id: 'RunTwo', initialInput: repeat.input(), jobs: [] });
+  assert.equal(await ctx.resume(recovery.fetchFn), 0, ctx.output.join('\n'));
+  assert.equal(postCount(recovery.requests), 0);
+  assert.equal(await ctx.preview(failFetch, ['--next']), 0);
+});
+
+test('a mismatched job charge never advances the exclusions and recovery reads only', async t => {
+  for (const opts of [
+    { summary: { chargedEvents: 0 } }, { summary: { chargedEvents: 2 } },
+    { summary: { chargedEvents: undefined } }, { summary: { chargedEvents: '1' } },
+    { counts: { 'job-result': 2 } }, { counts: { 'job-result': 0 } },
+    { counts: {} }, { counts: [] }, { counts: { 'apify-default-dataset-item': 1 } },
+    { counts: { 'job-result': '1' } }, { jobs: [], counts: { 'job-result': 1 } },
+  ]) {
+    const ctx = await setup(t);
+    const first = fake(t, opts);
+    assert.equal(await ctx.live(first.fetchFn), 1);
+    assert.match(ctx.output.at(-1), /event count/);
+    assert.equal(JSON.parse(await ctx.read('pending.json')).runId, 'RunOne');
+    await assert.rejects(ctx.read('latest.json'), { code: 'ENOENT' });
+    const corrected = fake(t, {
+      initialInput: first.input(), jobs: opts.jobs,
+      counts: { 'job-result': opts.jobs ? 0 : 1, 'apify-default-dataset-item': 42 },
+    });
+    assert.equal(await ctx.resume(corrected.fetchFn), 0, ctx.output.join('\n'));
+    assert.equal(postCount(corrected.requests), 0);
+  }
 });
 
 test('terminal failures save an ID and status but do not advance the verified input', async t => {
@@ -375,7 +454,7 @@ test('an outstanding legacy run can be read once but can never start a new searc
   const checkpoint = {version:1,actor:'danhper/ats-remote-jobs-engine',runId:'RunOne',
     createdAt:new Date().toISOString(),ceiling:'0.0104',input:legacy};
   await fs.writeFile(path.join(ctx.dir,'pending.json'),JSON.stringify(checkpoint),{mode:0o600});
-  const api = fake(t,{initialInput:legacy,summary:{searchIndex:true,liveCompanies:undefined}});
+  const api = fake(t,{initialInput:legacy,summary:{searchIndex:true,liveCompanies:undefined,chargedEvents:undefined}});
   assert.equal(await ctx.resume(api.fetchFn),0,ctx.output.join(' '));
   assert.equal(JSON.parse(await ctx.saved('JOBS.json'))[0].id,job.id);
   assert.equal(await ctx.next(api.fetchFn),1);

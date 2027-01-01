@@ -9,6 +9,8 @@ const ACTOR_ID = 'VUKmodbh8nS99aNbF';
 const API = 'https://api.apify.com/v2';
 const DEFAULT_STATE = '.signalbeam-watchlist';
 const EXCLUSION_LIMIT = 10_000;
+const FULL_HISTORY = 'The 10,000-ID history is full. Older jobs may be charged again. Review RUN_SUMMARY.json and any EXPIRED_JOB_IDS.json before using --next --live with --accept-repeat-risk and a charge ceiling.';
+const PENDING = 'A run is already pending. Use --resume with the same state directory.';
 const ACTIVE = new Set(['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING']);
 const TERMINAL = new Set(['SUCCEEDED', 'FAILED', 'TIMED-OUT', 'ABORTED']);
 const APIFY_ID = /^[a-zA-Z0-9]{1,64}$/;
@@ -16,11 +18,12 @@ const DOMAIN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const CONTROLS = /[\u0000-\u001f\u007f-\u009f]/;
 
 const HELP = `node workflows/job-watchlist/repeat-watchlist.mjs <input.json> [--live --max-charge-usd 0.01]
-node workflows/job-watchlist/repeat-watchlist.mjs --next [--live --max-charge-usd 0.01]
+node workflows/job-watchlist/repeat-watchlist.mjs --next [--live --max-charge-usd 0.01 [--accept-repeat-risk]]
 node workflows/job-watchlist/repeat-watchlist.mjs --resume [--run-id RUN_ID]
 node workflows/job-watchlist/repeat-watchlist.mjs --demo
 
 Use --state DIR to select a private local directory. The default is ${DEFAULT_STATE}.
+At 10,000 saved IDs, earlier jobs may be charged again. Review the history before accepting this risk.
 The shared job index is paused. Only use sites you are authorized to check.
 Set APIFY_TOKEN in your environment for --live or --resume.`;
 
@@ -166,7 +169,7 @@ function chargeCeiling(value) {
 }
 
 function argumentsFor(argv) {
-  const flags = new Set(['--live', '--next', '--resume', '--demo', '--help']);
+  const flags = new Set(['--live', '--next', '--resume', '--demo', '--help', '--accept-repeat-risk']);
   const options = new Set(['--state', '--run-id', '--max-charge-usd']);
   const args = new Map();
   let filename;
@@ -195,9 +198,11 @@ function argumentsFor(argv) {
       (runId && (!resume || !validId(runId)))) {
     throw new Error('Choose one input file, --next, --resume or --demo. Use --help for examples.');
   }
+  const acceptRepeatRisk = args.has('--accept-repeat-risk');
+  if (acceptRepeatRisk && !(next && live)) throw new Error('Only use --accept-repeat-risk for a reviewed --next --live run.');
   if (live && !ceiling) throw new Error('For each new paid run, supply --max-charge-usd explicitly.');
   return {
-    filename, demo, next, live, resume, runId, ceiling,
+    filename, demo, next, live, resume, runId, ceiling, acceptRepeatRisk,
     stateDir: path.resolve(args.get('--state') ?? DEFAULT_STATE),
   };
 }
@@ -349,7 +354,7 @@ function safeLink(value) {
   return Boolean(url.hostname && !url.username && !url.password);
 }
 
-function verifyExport(input, jobs, summary, rawNext) {
+function verifyExport(input, jobs, summary, rawNext, counts) {
   const invalid = message => { throw new Error(`Could not verify this export. ${message}`); };
   if (!isObject(summary) || summary.searchIndex !== input.searchIndex ||
       (!input.searchIndex && (summary.liveCompanies !== true || summary.sample === true)) ||
@@ -359,6 +364,16 @@ function verifyExport(input, jobs, summary, rawNext) {
       jobs.length !== summary.pushedJobs || !Array.isArray(summary.domainCoverage) ||
       summary.domainCoverage.length !== domainsFor(input).length) {
     invalid('RUN_SUMMARY does not agree with the watchlist and result count.');
+  }
+
+  // Saved exports have the Actor's summary. A fresh retrieval can also
+  // check Apify's event map. Retired index exports predate this check.
+  if (!input.searchIndex) {
+    const inconsistent = counts != null && (!isObject(counts) ||
+      (Object.hasOwn(counts, 'job-result') ? counts['job-result'] : 0) !== jobs.length);
+    if (summary.chargedEvents !== jobs.length || inconsistent) {
+      invalid('The job-result event count disagrees with the exported rows. Check this run in Apify before continuing.');
+    }
   }
 
   const coverage = new Map();
@@ -525,7 +540,7 @@ async function retrieve(api, dir, pending, requestedId, stdout) {
     throw new Error('RUN_SUMMARY did not provide a valid result count.');
   }
   const jobs = await readJobs(api, run, summary.pushedJobs);
-  const { expired } = verifyExport(pending.input, jobs, summary, rawNext);
+  const { expired } = verifyExport(pending.input, jobs, summary, rawNext, run.chargedEventCounts);
   const runDir = await saveExport(dir, id, { rawInput, jobs, summary, rawNext }, expired);
   await saveCheckpoint(dir, 'latest.json', { runId: id });
   await fs.unlink(path.join(dir, 'pending.json'));
@@ -537,7 +552,7 @@ async function retrieve(api, dir, pending, requestedId, stdout) {
   if (summary.incomplete) stdout('The Actor reported incomplete coverage. Review RUN_SUMMARY.json.');
   if (summary.chargeLimitReached) stdout('The Actor reached the charge limit.');
   if (summary.hasMoreMatches) stdout('More matches may be available in a later check.');
-  if (expired.length) stdout(`${expired.length} exclusions expired and may qualify again. See EXPIRED_JOB_IDS.json.`);
+  if (expired.length) stdout(`${expired.length} exclusion${expired.length === 1 ? "" : "s"} expired and may qualify again. See EXPIRED_JOB_IDS.json.`);
   return 0;
 }
 
@@ -546,7 +561,7 @@ async function startOrResume(args, fileInput, api, stdout) {
   return underLock(dir, async () => {
     let pending = await privateJson(path.join(dir, 'pending.json'), true);
     if (pending !== undefined) {
-      if (!args.resume) throw new Error('A run is already pending. Use --resume with the same state directory.');
+      if (!args.resume) throw new Error(PENDING);
       if (!isObject(pending) || pending.version !== 1 || pending.actor !== ACTOR ||
           !validTime(pending.createdAt) || (pending.runId !== undefined && !validId(pending.runId))) {
         throw new Error('The local checkpoint is invalid. Review it and your Apify Runs before continuing.');
@@ -562,6 +577,11 @@ async function startOrResume(args, fileInput, api, stdout) {
       if (prior && !isDeepStrictEqual(input, prior)) {
         throw new Error('This input differs from the last verified NEXT_INPUT. Use --next to keep your filters and exclusions.');
       }
+      // A full rolling list can stay full even when this check delivered no jobs.
+      // Require a fresh decision for every repeat, including pasted NEXT_INPUT.
+      const fullHistory = prior?.excludeJobIds.length === EXCLUSION_LIMIT;
+      if (fullHistory && !args.acceptRepeatRisk) throw new Error(FULL_HISTORY);
+      if (!fullHistory && args.acceptRepeatRisk) throw new Error('Remove --accept-repeat-risk until the 10,000-ID history is full.');
       showPlan(input, args.ceiling, stdout, 'Approved input');
       pending = { version: 1, actor: ACTOR, createdAt: new Date().toISOString(), ceiling: args.ceiling, input };
       await saveCheckpoint(dir, 'pending.json', pending);
@@ -628,6 +648,7 @@ export async function runCli(argv, {
     }
     const input = args.next ? await previewNext(args.stateDir) : fileInput;
     showPlan(input, args.ceiling, stdout, args.demo ? 'Offline demo' : 'Offline preview');
+    if (args.next && input.excludeJobIds.length === EXCLUSION_LIMIT) stdout(FULL_HISTORY);
     stdout('No requests sent and no files written.');
     return 0;
   } catch (error) {
@@ -638,6 +659,7 @@ export async function runCli(argv, {
 
 async function previewNext(dir) {
   await privateDir(dir);
+  if (await privateJson(path.join(dir, 'pending.json'), true) !== undefined) throw new Error(PENDING);
   const input = await latestInput(dir);
   if (!input) throw new Error('Run your first approved watchlist export before using --next.');
   return input;
