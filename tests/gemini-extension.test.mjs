@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 
@@ -44,7 +45,14 @@ test("skill and OpenAI agent metadata preserve identifiers, privacy boundaries, 
   assert.ok(markdown.includes("https://hiring.signalbeam.dev/links.json"));
   assert.ok(markdown.includes("https://hiring.signalbeam.dev/api/links?domain=stripe.com&domain=example.org"));
   assert.ok(markdown.includes("find_careers_pages"));
-  assert.ok(markdown.includes("check-hiring.mjs --links"));
+  const cli = readFileSync(new URL("check-hiring.mjs", root));
+  const digest = createHash("sha256").update(cli).digest("hex");
+  assert.match(markdown, /https:\/\/github\.com\/danhper\/company-hiring-signals\/blob\/[0-9a-f]{40}\/check-hiring\.mjs\b/);
+  assert.ok(markdown.includes(digest), "The pinned CLI must match the reviewed source");
+  assert.match(markdown, /node \/[\w/.-]+\/check-hiring\.mjs --links --csv < domains\.txt/);
+  assert.doesNotMatch(markdown, /\bnode\s+(?!\/)[^\n]*check-hiring\.mjs/i);
+  assert.match(markdown, /explicitly approve.*exact public domains/i);
+  assert.match(markdown, /query strings.*log/i);
   assert.ok(markdown.includes("hiringCountsAvailable: false"));
   assert.doesNotMatch(markdown, /list_employers|get_company_hiring|search_ats_jobs|search_hiring_signals/);
 
