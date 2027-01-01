@@ -31,9 +31,15 @@ You can use a private folder with `--state DIR` on macOS, Linux or WSL. The defa
 
 Inspect `RUN_SUMMARY.json`, `JOBS.json` and `JOBS.csv` under the run’s folder. A complete board check with zero eligible jobs differs from an unavailable board. Leave unknown results blank. Items with `incomplete`, `hasMoreMatches` or `chargeLimitReached` warrant review. Each posting ID is checked against the domain list, caps and earlier exclusions.
 
-Use `--next` to preview a repeat in the same folder. Only use `--next --live --max-charge-usd 0.01` if you still have permission and want a new paid run. Up to 10,000 delivered IDs carry over. Older IDs may return. Use a different state folder for new filters or employer lists.
+Use `--next` to preview a repeat in the same folder. Only use `--next --live --max-charge-usd 0.01` if you still have permission and want a new paid run. The preview stops while a run is pending. Use a different state folder for new filters or employer lists.
+
+The Actor keeps the latest 10,000 distinct job IDs. When the list fills, check the saved `RUN_SUMMARY.json` and any `EXPIRED_JOB_IDS.json`. An older ID that drops off the list can cost money again. To accept that risk for one repeat, add `--accept-repeat-risk` to the paid `--next` command above. The flag expires after that command. Reusing the original input or a fixed schedule skips the updated exclusions.
+
+The script compares the website export with the Actor’s job event count and checks [Apify’s event counts](https://docs.apify.com/api/v2/actor-run-get) when available. If they disagree, the previous exclusions stay in place. Review the run in Apify and use `--resume` to retrieve it again. An event count alone does not show what you paid.
 
 The script records a checkpoint before sending a paid start. If the command stops, use `--resume` to retrieve that run. If the start response was lost, find the existing run in Apify and use `--resume --run-id RUN_ID`. Recovery never starts another run. Check Apify before retrying anything that may have incurred a charge.
+
+If a power loss leaves a `lock` file, first confirm the recorded process has stopped and no other command is using this state folder. Only then remove the `lock` file. Keep `pending.json` and all saved runs. If there’s a pending run, use `--resume` before starting anything else.
 
 ## Preview with Apify MCP
 
